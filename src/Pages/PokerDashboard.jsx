@@ -408,7 +408,8 @@ export default function PokerDashboard() {
             {(waitingTime % 60).toString().padStart(2, "0")}
           </p>
           <p className="text-xs text-gray-500 mt-4">
-            Make sure there are new users in the poke_queue table
+            This screen will disappear once a user is assigned to you. Please
+            stay logged in and keep this tab open.
           </p>
           <button
             onClick={handleLogout}
