@@ -408,8 +408,8 @@ export default function PokerDashboard() {
             {(waitingTime % 60).toString().padStart(2, "0")}
           </p>
           <p className="text-xs text-gray-500 mt-4">
-            This screen will disappear once a user is assigned to you. Please
-            stay logged in and keep this tab open.
+            This screen will disappear once a user is assigned to you. <b />{" "}
+            Please stay logged in and keep this tab open.
           </p>
           <button
             onClick={handleLogout}
