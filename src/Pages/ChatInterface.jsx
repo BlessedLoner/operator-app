@@ -98,14 +98,6 @@ export default function ChatInterface() {
     console.log("👤 User profile:", chatData.userProfile);
     console.log("💳 Backend user credits:", chatData.userCredits);
 
-    if (chatData.userProfile?.id) {
-      fetchUserCredits(chatData.userProfile.id);
-    } else {
-      console.warn("⚠️ No user profile ID available for credits");
-      setUserCredits(null);
-      setCreditsLoading(false);
-    }
-
     const expiresAt = new Date(chatData.expiresAt);
 
     const updateRemainingTime = () => {
