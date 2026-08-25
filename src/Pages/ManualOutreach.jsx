@@ -941,7 +941,7 @@ export default function ManualOutreach() {
               {/* Daily Limit Info */}
               <div className="mt-3 text-xs text-gray-400">
                 Remaining today:{" "}
-                <span className="font-medium">{remainingDaily}</span> of 20
+                <span className="font-medium">{remainingDaily}</span> of 100
                 messages
               </div>
 
