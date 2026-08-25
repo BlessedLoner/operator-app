@@ -261,57 +261,6 @@ export default function ChatInterface() {
     }
   };
 
-  // Fetch user credits directly from Supabase
-  const fetchUserCredits = async (userProfileId) => {
-    if (!userProfileId) {
-      console.log("❌ fetchUserCredits: no user profile ID");
-      setUserCredits(null);
-      setCreditsLoading(false);
-      return;
-    }
-
-    console.log("🔍 Fetching credits for user_profiles.id:", userProfileId);
-
-    setCreditsLoading(true);
-
-    try {
-      const { data, error } = await supabase
-        .from("credits")
-        .select("balance")
-        .eq("user_id", userProfileId)
-        .maybeSingle();
-
-      console.log("💳 CREDIT QUERY RESULT:", {
-        userProfileId,
-        data,
-        error,
-      });
-
-      if (error) {
-        console.error("❌ Credits query error:", error);
-        setUserCredits(null);
-        return;
-      }
-
-      if (!data) {
-        console.warn(
-          "⚠️ No credits row found for user profile:",
-          userProfileId,
-        );
-        setUserCredits(null);
-        return;
-      }
-
-      console.log("✅ Credits found:", data);
-
-      setUserCredits(data);
-    } catch (err) {
-      console.error("❌ Error fetching credits:", err);
-      setUserCredits(null);
-    } finally {
-      setCreditsLoading(false);
-    }
-  };
   // Function to check message as user types
   const handleMessageChange = (text) => {
     if (text && text.length > 5) {
