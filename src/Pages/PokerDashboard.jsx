@@ -1,7 +1,7 @@
 // src/pages/PokerDashboard.jsx
 import { useEffect, useState, useRef } from "react";
+import { apiFetch, API_BASE } from "../lib/api";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../lib/supabaseClient";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
 
 export default function PokerDashboard() {
@@ -39,13 +39,10 @@ export default function PokerDashboard() {
       const todayStart = new Date();
       todayStart.setHours(1, 0, 0, 0);
 
-      const { data: flirtMessages, error: flirtError } = await supabase
-        .from("messages")
-        .select("id, created_at, is_flirt, operator_id")
-        .eq("operator_id", operatorId)
-        .eq("is_flirt", true);
-
-      if (flirtError) throw flirtError;
+      // Own flirt history from the API (operator taken from the session token)
+      const flirtRes = await apiFetch(`${API_BASE}/poker/flirt-messages`);
+      const flirtMessages = await flirtRes.json();
+      if (!flirtRes.ok) throw new Error(flirtMessages.error || "Stats failed");
 
       const now = new Date();
       const todayFlirts =
@@ -109,13 +106,11 @@ export default function PokerDashboard() {
 
     setLoadingPhotos(true);
     try {
-      const { data, error } = await supabase
-        .from("fictional_private_photos")
-        .select("*")
-        .eq("fictional_profile_id", fictionalId)
-        .order("display_order", { ascending: true });
-
-      if (error) throw error;
+      const res = await apiFetch(
+        `${API_BASE}/operator/private-photos/${fictionalId}`,
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load photos");
       setPrivatePhotos(data || []);
       // ✅ Reset selected photos when changing profile
       setSelectedPhotos([]);
@@ -214,7 +209,7 @@ export default function PokerDashboard() {
     );
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/poker/next-user?operator_id=${operator.id}`,
       );
       console.log("📡 Response status:", res.status);
@@ -261,7 +256,7 @@ export default function PokerDashboard() {
       let conversationId = null;
 
       if (flirtMessage.trim()) {
-        const res = await fetch(
+        const res = await apiFetch(
           "https://operator-api-production-de23.up.railway.app/poker/send-flirt",
           {
             method: "POST",
@@ -287,7 +282,7 @@ export default function PokerDashboard() {
       }
 
       for (const photo of selectedPhotos) {
-        const photoRes = await fetch(
+        const photoRes = await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/send-photo",
           {
             method: "POST",
@@ -331,7 +326,7 @@ export default function PokerDashboard() {
     if (queueId) {
       try {
         console.log("🔄 Releasing assigned user back to queue...");
-        await fetch(
+        await apiFetch(
           "https://operator-api-production-de23.up.railway.app/poker/release-user",
           {
             method: "POST",

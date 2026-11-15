@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
-import { supabase } from "../lib/supabaseClient";
+import { apiFetch, API_BASE } from "../lib/api";
 
 export default function Dashboard() {
   const [stats, setStats] = useState({
@@ -43,13 +43,11 @@ export default function Dashboard() {
       if (!operator) return;
 
       try {
-        const { data, error } = await supabase
-          .from("operator_accounts")
-          .select("is_active")
-          .eq("id", operator.id)
-          .single();
-
-        if (error) throw error;
+        // 401 (expired/deactivated) is handled by apiFetch (logs out)
+        const res = await apiFetch(`${API_BASE}/operator/me`);
+        if (res.status === 401) return;
+        if (!res.ok) throw new Error(`Status check failed (${res.status})`);
+        const data = { is_active: true };
 
         if (!data?.is_active) {
           alert("Your account has been deactivated. Please contact support.");
@@ -72,7 +70,7 @@ export default function Dashboard() {
       const isStopped = operator?.operator_type === "stopped";
       const endpoint = isStopped ? "stopped" : "operator";
 
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/${endpoint}/stats?operator_id=${operatorId}&operator_name=${operatorName}`,
       );
       const data = await res.json();
@@ -99,7 +97,7 @@ export default function Dashboard() {
         ? "stopped/next-conversation"
         : "operator/assign-next";
 
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/${endpoint}`,
         {
           method: "POST",

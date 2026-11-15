@@ -1,7 +1,7 @@
 // src/hooks/useInactivityLogout.js
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../lib/supabaseClient";
+import { apiFetch, API_BASE } from "../lib/api";
 
 export function useInactivityLogout(INACTIVITY_MINUTES = 30) {
   const navigate = useNavigate();
@@ -19,23 +19,12 @@ export function useInactivityLogout(INACTIVITY_MINUTES = 30) {
     const operator = JSON.parse(operatorData);
 
     try {
-      const { data, error } = await supabase
-        .from("operator_accounts")
-        .select("is_active")
-        .eq("id", operator.id)
-        .single();
-
-      if (error) {
-        // ✅ If it's a network error, don't log out - just retry
-        if (error.code === "PGRST301" || error.message?.includes("network")) {
-          console.warn("⚠️ Network error checking account status, will retry");
-          if (retryCount < 3) {
-            setTimeout(() => checkIfActive(retryCount + 1), 5000);
-          }
-          return;
-        }
-        throw error;
-      }
+      // The API checks the session token and that the account is active.
+      // 401 = expired session or deactivated account: apiFetch logs out.
+      const res = await apiFetch(`${API_BASE}/operator/me`);
+      if (res.status === 401) return;
+      if (!res.ok) throw new Error(`Status check failed (${res.status})`);
+      const data = { is_active: true };
 
       if (data?.is_active === false) {
         console.log("🔴 Account deactivated, logging out...");

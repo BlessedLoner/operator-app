@@ -1,5 +1,6 @@
 // src/pages/ManualOutreach.jsx
 import { useEffect, useState, useRef } from "react";
+import { apiFetch, API_BASE } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 
@@ -123,13 +124,11 @@ export default function ManualOutreach() {
 
     setLoadingPhotos(true);
     try {
-      const { data, error } = await supabase
-        .from("fictional_private_photos")
-        .select("*")
-        .eq("fictional_profile_id", fictionalId)
-        .order("display_order", { ascending: true });
-
-      if (error) throw error;
+      const res = await apiFetch(
+        `${API_BASE}/operator/private-photos/${fictionalId}`,
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load photos");
       setPrivatePhotos(data || []);
       setSelectedPhoto(null); // ✅ Reset selected photo when profile changes
       setShowPhotoPicker(false);
@@ -157,12 +156,11 @@ export default function ManualOutreach() {
 
     setSearching(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/operator/search-users?query=${encodeURIComponent(searchQuery)}`,
         {
           headers: {
             "Content-Type": "application/json",
-            "x-operator-id": operator.id,
           },
         },
       );
@@ -199,12 +197,11 @@ export default function ManualOutreach() {
     // Fetch suggested fictional profiles
     setLoadingProfiles(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/operator/suggested-fictionals?user_id=${user.id}`,
         {
           headers: {
             "Content-Type": "application/json",
-            "x-operator-id": operator.id,
           },
         },
       );
@@ -232,12 +229,11 @@ export default function ManualOutreach() {
 
     setSearchingFictional(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/operator/search-fictionals?query=${encodeURIComponent(fictionalSearchQuery)}`,
         {
           headers: {
             "Content-Type": "application/json",
-            "x-operator-id": operator.id,
           },
         },
       );
@@ -269,12 +265,11 @@ export default function ManualOutreach() {
 
     setLoadingHistory(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/operator/outreach-history`,
         {
           headers: {
             "Content-Type": "application/json",
-            "x-operator-id": operatorId,
           },
         },
       );
@@ -318,13 +313,12 @@ export default function ManualOutreach() {
       let conversationId = null;
 
       if (message.trim()) {
-        const res = await fetch(
+        const res = await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/send-manual-flirt",
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "x-operator-id": operator.id,
             },
             body: JSON.stringify({
               user_id: selectedUser.id,
@@ -354,13 +348,12 @@ export default function ManualOutreach() {
 
       // ✅ Send selected photo AFTER the message (only one photo)
       if (selectedPhoto) {
-        const photoRes = await fetch(
+        const photoRes = await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/send-photo",
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "x-operator-id": operator.id,
             },
             body: JSON.stringify({
               photo_id: selectedPhoto.id,

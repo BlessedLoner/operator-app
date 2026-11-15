@@ -1,5 +1,6 @@
 // src/pages/StoppedDashboard.jsx
 import { useEffect, useState, useRef } from "react";
+import { apiFetch } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 
 export default function StoppedDashboard() {
@@ -57,7 +58,7 @@ export default function StoppedDashboard() {
     );
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/stopped/next-conversation?operator_id=${operator.id}`,
       );
       console.log("📡 Response status:", res.status);
@@ -94,7 +95,7 @@ export default function StoppedDashboard() {
     setIsSending(true);
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         "https://operator-api-production-de23.up.railway.app/stopped/send-message",
         {
           method: "POST",

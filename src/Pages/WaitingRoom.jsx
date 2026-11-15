@@ -1,5 +1,6 @@
 // src/pages/WaitingRoom.jsx
 import { useEffect, useState, useRef } from "react";
+import { apiFetch } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
 
@@ -43,7 +44,7 @@ export default function WaitingRoom() {
     const heartbeatInterval = setInterval(() => {
       const endpoint = isStopped ? "stopped/heartbeat" : "operator/heartbeat";
 
-      fetch(`https://operator-api-production-de23.up.railway.app/${endpoint}`, {
+      apiFetch(`https://operator-api-production-de23.up.railway.app/${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -76,7 +77,7 @@ export default function WaitingRoom() {
         ? `/stopped/next-conversation?operator_id=${operator.id}`
         : `/operator/current-message?operator_id=${operator.id}&device_id=${localStorage.getItem("operator_device_id")}`;
 
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app${endpoint}`,
       );
 
@@ -119,11 +120,11 @@ export default function WaitingRoom() {
 
       let assignRes;
       if (isStopped) {
-        assignRes = await fetch(
+        assignRes = await apiFetch(
           `https://operator-api-production-de23.up.railway.app/${assignEndpoint}?operator_id=${operator.id}`,
         );
       } else {
-        assignRes = await fetch(
+        assignRes = await apiFetch(
           `https://operator-api-production-de23.up.railway.app/${assignEndpoint}`,
           {
             method: "POST",

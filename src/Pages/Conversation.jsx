@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
+import { apiFetch } from "../lib/api";
 
 export default function Conversation() {
   const { id: conversationId } = useParams();
@@ -16,7 +17,7 @@ export default function Conversation() {
      Load existing messages
   ------------------------------- */
   useEffect(() => {
-    fetch(
+    apiFetch(
       `https://operator-api-production-de23.up.railway.app/operator/conversations/${conversationId}/messages`,
     )
       .then((res) => res.json())
@@ -67,7 +68,7 @@ export default function Conversation() {
     e.preventDefault();
     if (!input.trim()) return;
 
-    const res = await fetch(
+    const res = await apiFetch(
       "https://operator-api-production-de23.up.railway.app/operator/reply",
       {
         method: "POST",

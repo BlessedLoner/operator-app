@@ -3,8 +3,8 @@ import { useNavigate, useLocation } from "react-router-dom";
 import ReactCountryFlag from "react-country-flag";
 import DefaultAvatar from "../assets/default-avatar-male.svg";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
-import { supabase } from "../lib/supabaseClient";
 import { detectSensitiveInfo } from "../utils/sensitiveInfoDetector";
+import { apiFetch, API_BASE } from "../lib/api";
 
 export default function ChatInterface() {
   const [reply, setReply] = useState("");
@@ -195,67 +195,78 @@ export default function ChatInterface() {
   //   };
   // }, [chatData]);
 
+  // New user messages: poll the API every 4 seconds (operators are not
+  // Supabase users, so database realtime would need the table to be public).
   useEffect(() => {
     if (!chatData?.conversationId) return;
 
-    const channel = supabase
-      .channel(`messages:${chatData.conversationId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `conversation_id=eq.${chatData.conversationId}`,
-        },
-        (payload) => {
-          const newMessage = payload.new;
+    let stopped = false;
+    let lastSeen = null; // server timestamp of the newest message we have
+    const seen = new Set(); // message ids already handled by this poller
 
-          // Only add messages from users (not the operator's own replies)
-          if (newMessage.sender_type === "real_user") {
-            console.log("📨 New message received:", newMessage);
+    const poll = async () => {
+      try {
+        const sinceParam = lastSeen
+          ? `?since=${encodeURIComponent(lastSeen)}`
+          : "";
+        const res = await apiFetch(
+          `${API_BASE}/operator/conversations/${chatData.conversationId}/messages${sinceParam}`,
+        );
+        if (!res.ok || stopped) return;
 
+        const rows = await res.json();
+        if (!Array.isArray(rows) || rows.length === 0) return;
+
+        lastSeen = rows[rows.length - 1].created_at;
+
+        // Only add messages from users (not the operator's own replies)
+        const incoming = rows
+          .filter((m) => m.sender_type === "real_user")
+          .map((newMessage) => {
             // 🔒 Protect sensitive information for OPERATOR VIEW only
-            let protectedMessage = newMessage;
-
             if (newMessage.content && typeof newMessage.content === "string") {
               const result = detectSensitiveInfo(newMessage.content);
-
               if (result.detected) {
-                protectedMessage = {
+                return {
                   ...newMessage,
                   content: result.masked,
                   was_masked: true,
                   detection_type: result.type,
                 };
-
-                console.log(`🔒 Realtime ${result.type} masked for operator`);
               }
             }
+            return newMessage;
+          });
 
-            setMessages((prev) => {
-              if (prev.some((m) => m.id === protectedMessage.id)) {
-                return prev;
-              }
+        const fresh = incoming.filter((m) => !seen.has(m.id));
+        fresh.forEach((m) => seen.add(m.id));
+        if (fresh.length === 0) return;
 
-              return [...prev, protectedMessage];
-            });
+        setMessages((prev) => {
+          const ids = new Set(prev.map((m) => m.id));
+          const toAdd = fresh.filter((m) => !ids.has(m.id));
+          return toAdd.length === 0 ? prev : [...prev, ...toAdd];
+        });
 
-            scrollToBottom();
-          }
-        },
-      )
-      .subscribe();
+        scrollToBottom();
+      } catch (err) {
+        console.error("Message poll failed:", err);
+      }
+    };
+
+    poll();
+    const interval = setInterval(poll, 4000);
 
     return () => {
-      supabase.removeChannel(channel);
+      stopped = true;
+      clearInterval(interval);
     };
   }, [chatData?.conversationId]);
 
   const fetchMessages = async () => {
     setLoadingMessages(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/operator/conversations/${chatData.conversationId}/messages`,
       );
       const data = await res.json();
@@ -287,7 +298,7 @@ export default function ChatInterface() {
   const fetchPrivatePhotos = async () => {
     setLoadingPhotos(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/operator/private-photos/${chatData.fictionalProfile.id}?conversation_id=${chatData.conversationId}`,
       );
       const data = await res.json();
@@ -302,7 +313,7 @@ export default function ChatInterface() {
     if (!chatData?.conversationId) return;
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/operator/user-logbook/${chatData.conversationId}`,
       );
 
@@ -317,7 +328,7 @@ export default function ChatInterface() {
     if (!chatData?.conversationId) return;
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `https://operator-api-production-de23.up.railway.app/operator/fictional-logbook/${chatData.conversationId}`,
       );
 
@@ -388,7 +399,7 @@ export default function ChatInterface() {
           ? "https://operator-api-production-de23.up.railway.app/stopped/send-message"
           : "https://operator-api-production-de23.up.railway.app/operator/send-reply";
 
-        const textRes = await fetch(sendEndpoint, {
+        const textRes = await apiFetch(sendEndpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -438,7 +449,7 @@ export default function ChatInterface() {
 
       // Then, send each selected photo
       for (const photo of selectedPhotos) {
-        const photoRes = await fetch(
+        const photoRes = await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/send-photo",
           {
             method: "POST",
@@ -497,7 +508,7 @@ export default function ChatInterface() {
     if (!noteCategory) return;
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         "https://operator-api-production-de23.up.railway.app/operator/user-logbook",
         {
           method: "POST",
@@ -531,7 +542,7 @@ export default function ChatInterface() {
     if (!noteCategory) return;
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         "https://operator-api-production-de23.up.railway.app/operator/fictional-logbook",
         {
           method: "POST",
@@ -569,7 +580,7 @@ export default function ChatInterface() {
     ) {
       try {
         // Release the current message back to the queue
-        await fetch(
+        await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/release-message",
           {
             method: "POST",
@@ -592,7 +603,7 @@ export default function ChatInterface() {
     if (chatData?.queueId) {
       // Release the message back to queue before logging out
       try {
-        await fetch(
+        await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/release-message",
           {
             method: "POST",

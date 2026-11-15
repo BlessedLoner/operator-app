@@ -9,7 +9,7 @@ import Conversation from "./Pages/Conversation";
 import WaitingRoom from "./Pages/WaitingRoom";
 import ChatInterface from "./Pages/ChatInterface";
 import ManualOutreach from "./Pages/ManualOutreach"; // ✅ ADD THIS
-import { supabase } from "./lib/supabaseClient";
+import { apiFetch, API_BASE } from "./lib/api";
 
 // Wrapper component to route to correct dashboard based on operator type
 function DashboardRouter() {
@@ -25,16 +25,12 @@ function DashboardRouter() {
           return;
         }
 
-        const operator = JSON.parse(operatorData);
+        // Ask the API who we are (verified from the session token)
+        const res = await apiFetch(`${API_BASE}/operator/me`);
+        const data = await res.json().catch(() => ({}));
 
-        const { data, error } = await supabase
-          .from("operator_accounts")
-          .select("operator_type")
-          .eq("id", operator.id)
-          .single();
-
-        if (error) {
-          console.error("Error fetching operator type:", error);
+        if (!res.ok) {
+          console.error("Error fetching operator type:", data.error);
           setOperatorType("regular");
         } else {
           setOperatorType(data?.operator_type || "regular");
