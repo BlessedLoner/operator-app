@@ -9,6 +9,9 @@ export default function PokerDashboard() {
   const [assignedUser, setAssignedUser] = useState(null);
   const [suggestedFictional, setSuggestedFictional] = useState(null);
   const [suggestedProfiles, setSuggestedProfiles] = useState([]);
+  const [expiresAt, setExpiresAt] = useState(null); // 10-minute hold on the user
+  const [timeLeft, setTimeLeft] = useState(null);
+  const [timeoutNotice, setTimeoutNotice] = useState(null);
   const [queueId, setQueueId] = useState(null);
   const [flirtMessage, setFlirtMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -180,14 +183,14 @@ export default function PokerDashboard() {
   useEffect(() => {
     const handleBeforeUnload = () => {
       if (queueId) {
-        const blob = new Blob(
-          [JSON.stringify({ queue_id: queueId, operator_id: operator?.id })],
-          { type: "application/json" },
-        );
-        navigator.sendBeacon(
-          "https://operator-api-production-de23.up.railway.app/poker/release-user",
-          blob,
-        );
+        // keepalive fetch survives the tab closing and can carry the token
+        // (sendBeacon cannot send the login token)
+        apiFetch(`${API_BASE}/poker/release-user`, {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ queue_id: queueId, operator_id: operator?.id }),
+        }).catch(() => {});
       }
     };
 
@@ -224,6 +227,8 @@ export default function PokerDashboard() {
         setSuggestedFictional(data.suggestedFictional);
         setSuggestedProfiles(data.suggestedProfiles || []);
         setQueueId(data.queueId);
+        setExpiresAt(data.expiresAt || null);
+        setTimeoutNotice(null);
         setError(null);
 
         if (data.suggestedFictional?.id) {
@@ -242,6 +247,45 @@ export default function PokerDashboard() {
       setWaiting(true);
     }
   };
+
+  // Countdown for the 10-minute hold. When it runs out the server puts the
+  // user back in the queue, so go back to waiting for the next one.
+  useEffect(() => {
+    if (!assignedUser || !expiresAt) {
+      setTimeLeft(null);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(
+        0,
+        Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000),
+      );
+      setTimeLeft(left);
+      if (left === 0) {
+        setTimeoutNotice(
+          `Time ran out for ${assignedUser.display_name}, so they went back to the queue.`,
+        );
+        setAssignedUser(null);
+        setSuggestedFictional(null);
+        setSuggestedProfiles([]);
+        setQueueId(null);
+        setExpiresAt(null);
+        setWaiting(true);
+        if (intervalRef.current) clearInterval(intervalRef.current);
+        intervalRef.current = setInterval(() => {
+          checkForNextUser();
+          setWaitingTime((prev) => prev + 5);
+        }, 5000);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assignedUser, expiresAt]);
+
+  const formatTimeLeft = (secs) =>
+    `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 
   const handleSendFlirt = async () => {
     if (!flirtMessage.trim() && selectedPhotos.length === 0) {
@@ -305,6 +349,7 @@ export default function PokerDashboard() {
       setFlirtMessage("");
       setSelectedPhotos([]);
       setAssignedUser(null);
+      setExpiresAt(null);
       setWaiting(true);
       fetchPokerStats(operator.id);
 
@@ -394,6 +439,11 @@ export default function PokerDashboard() {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center">
         <div className="text-center">
+          {timeoutNotice && (
+            <div className="mb-6 text-sm bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-4 py-2">
+              ⏱ {timeoutNotice}
+            </div>
+          )}
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-pink-500 mx-auto mb-4"></div>
           <h2 className="text-xl font-semibold text-gray-800">
             Waiting for new users...
@@ -496,10 +546,22 @@ export default function PokerDashboard() {
           <div className="lg:col-span-2 space-y-6">
             {assignedUser && (
               <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-                <div className="bg-gradient-to-r from-pink-500 to-rose-500 px-6 py-4">
+                <div className="bg-gradient-to-r from-pink-500 to-rose-500 px-6 py-4 flex items-center justify-between gap-3">
                   <h2 className="text-xl font-bold text-white">
                     Send Flirt Engaging Message
                   </h2>
+                  {timeLeft !== null && (
+                    <span
+                      className={`text-sm font-mono font-semibold px-3 py-1 rounded-full ${
+                        timeLeft <= 60
+                          ? "bg-white text-red-600 animate-pulse"
+                          : "bg-white/20 text-white"
+                      }`}
+                      title="Time left before this user goes back to the queue"
+                    >
+                      ⏱ {formatTimeLeft(timeLeft)}
+                    </span>
+                  )}
                 </div>
                 <div className="p-6">
                   {/* User Info */}
@@ -509,8 +571,10 @@ export default function PokerDashboard() {
                         {assignedUser.display_name}
                       </h3>
                       <p className="text-gray-500">
-                        {assignedUser.age} years old • {assignedUser.city},{" "}
-                        {assignedUser.country}
+                        {assignedUser.age} years old • 📍{" "}
+                        {[assignedUser.city, assignedUser.state, assignedUser.country]
+                          .filter(Boolean)
+                          .join(", ")}
                       </p>
                       {assignedUser.interests?.length > 0 && (
                         <div className="flex flex-wrap gap-2 mt-2">
@@ -556,9 +620,29 @@ export default function PokerDashboard() {
                             {suggestedFictional.display_name}
                           </span>
                         </div>
+                        {suggestedFictional.matchReasons?.length > 0 && (
+                          <p className="text-[11px] text-pink-700/80 mt-1">
+                            {suggestedFictional.isLiked ? "❤️ " : "📍 "}
+                            {suggestedFictional.matchReasons.join(" · ")}
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
+
+                  {/* Weak match: nothing close to this user */}
+                  {suggestedFictional &&
+                    !suggestedFictional.isLiked &&
+                    (suggestedFictional.distanceKm > 100 ||
+                      ["Same country", "Neighbouring state"].includes(
+                        suggestedFictional.distanceLabel,
+                      )) && (
+                      <div className="mb-4 text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-3 py-2">
+                        No profile close to this user. Closest available:{" "}
+                        {suggestedFictional.display_name} (
+                        {suggestedFictional.distanceLabel}).
+                      </div>
+                    )}
 
                   {/* ✅ NEW: Suggested Profiles - Horizontal Scrollable */}
                   {suggestedProfiles.length > 0 && (
@@ -603,6 +687,22 @@ export default function PokerDashboard() {
                                 >
                                   {profile.age} • {profile.city || "N/A"}
                                 </div>
+                                {profile.distanceLabel && (
+                                  <div
+                                    className={`text-[10px] font-semibold ${
+                                      isSelected
+                                        ? "text-white"
+                                        : profile.isLiked
+                                          ? "text-pink-600"
+                                          : profile.distanceLabel === "Same city"
+                                            ? "text-green-600"
+                                            : "text-gray-600"
+                                    }`}
+                                  >
+                                    {profile.isLiked ? "❤️ " : "📍 "}
+                                    {profile.distanceLabel}
+                                  </div>
+                                )}
                               </div>
                               {isSelected && (
                                 <svg
