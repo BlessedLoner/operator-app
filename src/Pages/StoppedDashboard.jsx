@@ -1,6 +1,6 @@
 // src/pages/StoppedDashboard.jsx
 import { useEffect, useState, useRef } from "react";
-import { apiFetch } from "../lib/api";
+import { apiFetch, signOutOperator } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 
 export default function StoppedDashboard() {
@@ -136,7 +136,7 @@ export default function StoppedDashboard() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("operator");
+    signOutOperator();
     navigate("/");
   };
 

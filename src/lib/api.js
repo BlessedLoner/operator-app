@@ -13,6 +13,25 @@ export function getOperatorToken() {
   }
 }
 
+// Explicit logout: tell the API to free this device's hold on any
+// conversation (so another device can reply), then clear the session.
+export function signOutOperator() {
+  const token = getOperatorToken();
+  const deviceId = localStorage.getItem("operator_device_id");
+  if (token && deviceId) {
+    fetch(`${API_BASE}/operator/release-device`, {
+      method: "POST",
+      keepalive: true,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ device_id: deviceId }),
+    }).catch(() => {});
+  }
+  localStorage.removeItem("operator");
+}
+
 let loggingOut = false;
 
 export function logoutOperator() {

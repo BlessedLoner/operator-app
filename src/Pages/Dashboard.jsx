@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
-import { apiFetch, API_BASE } from "../lib/api";
+import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
 
 export default function Dashboard() {
   const [stats, setStats] = useState({
@@ -51,7 +51,7 @@ export default function Dashboard() {
 
         if (!data?.is_active) {
           alert("Your account has been deactivated. Please contact support.");
-          localStorage.removeItem("operator");
+          signOutOperator();
           window.location.href = "/";
         }
       } catch (err) {
@@ -150,7 +150,7 @@ export default function Dashboard() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("operator");
+    signOutOperator();
     navigate("/");
   };
 

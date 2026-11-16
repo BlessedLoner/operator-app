@@ -4,7 +4,7 @@ import ReactCountryFlag from "react-country-flag";
 import DefaultAvatar from "../assets/default-avatar-male.svg";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
 import { detectSensitiveInfo } from "../utils/sensitiveInfoDetector";
-import { apiFetch, API_BASE } from "../lib/api";
+import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
 
 export default function ChatInterface() {
   const [reply, setReply] = useState("");
@@ -425,7 +425,7 @@ export default function ChatInterface() {
             );
 
             // Clear local storage and redirect to login
-            localStorage.removeItem("operator");
+            signOutOperator();
             localStorage.removeItem("operator_device_id");
             navigate("/login");
             return;
@@ -619,7 +619,7 @@ export default function ChatInterface() {
       }
     }
 
-    localStorage.removeItem("operator");
+    signOutOperator();
     navigate("/");
   };
 

@@ -1,7 +1,7 @@
 // src/hooks/useInactivityLogout.js
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiFetch, API_BASE } from "../lib/api";
+import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
 
 export function useInactivityLogout(INACTIVITY_MINUTES = 30) {
   const navigate = useNavigate();
@@ -87,7 +87,7 @@ export function useInactivityLogout(INACTIVITY_MINUTES = 30) {
 
     alert(message);
 
-    localStorage.removeItem("operator");
+    signOutOperator();
     localStorage.removeItem(LAST_ACTIVITY_KEY);
 
     navigate("/", { replace: true });

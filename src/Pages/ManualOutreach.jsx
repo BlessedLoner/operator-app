@@ -1,6 +1,6 @@
 // src/pages/ManualOutreach.jsx
 import { useEffect, useState, useRef } from "react";
-import { apiFetch, API_BASE } from "../lib/api";
+import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 
@@ -99,7 +99,7 @@ export default function ManualOutreach() {
   const handleLogout = async () => {
     try {
       // Clear local storage
-      localStorage.removeItem("operator");
+      signOutOperator();
       localStorage.removeItem("operator_device_id");
 
       // Sign out from Supabase

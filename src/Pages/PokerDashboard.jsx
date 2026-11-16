@@ -1,6 +1,6 @@
 // src/pages/PokerDashboard.jsx
 import { useEffect, useState, useRef } from "react";
-import { apiFetch, API_BASE } from "../lib/api";
+import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
 
@@ -343,7 +343,7 @@ export default function PokerDashboard() {
       }
     }
 
-    localStorage.removeItem("operator");
+    signOutOperator();
     navigate("/login");
   };
 
