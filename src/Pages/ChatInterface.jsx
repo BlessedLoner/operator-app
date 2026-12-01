@@ -5,9 +5,173 @@ import DefaultAvatar from "../assets/default-avatar-male.svg";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
 import { detectSensitiveInfo } from "../utils/sensitiveInfoDetector";
 import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
+import {
+  Brand,
+  Icon,
+  OperatorBadge,
+  Spinner,
+} from "../components/OperatorUI";
+
+// Neutral placeholder for missing profile photos (no external request)
+const PROFILE_PLACEHOLDER =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#ede1e8"/><circle cx="32" cy="25" r="11" fill="#c5a3b7"/><path d="M12 58c2-12 11-18 20-18s18 6 20 18z" fill="#c5a3b7"/></svg>',
+  );
+
+const EMOJIS = [
+  "😀",
+  "😂",
+  "😍",
+  "🤣",
+  "😊",
+  "😉",
+  "😎",
+  "😢",
+  "😡",
+  "👍",
+  "❤️",
+  "🔥",
+  "🎉",
+  "✨",
+  "💀",
+  "👋",
+  "🙏",
+  "💯",
+  "🔞",
+  "🍆",
+  "💦",
+  "👅",
+  "💋",
+  "🌹",
+  "💔",
+  "😘",
+  "🥰",
+  "😈",
+];
+
+const USER_LOG_FIELDS = [
+  { key: "name", label: "Name", stamp: "created_at", verb: "Added" },
+  { key: "contact", label: "Contact", stamp: "created_at", verb: "Added" },
+  { key: "city", label: "City", stamp: "created_at", verb: "Added" },
+  { key: "notes", label: "Notes", stamp: "created_at", verb: "Added" },
+  { key: "job", label: "Job", stamp: "created_at", verb: "Added" },
+  { key: "age", label: "Age", stamp: "created_at", verb: "Added" },
+  {
+    key: "personal_information",
+    label: "Personal information",
+    stamp: "created_at",
+    verb: "Added",
+  },
+  {
+    key: "sexual_preference",
+    label: "Sexual preference",
+    stamp: "created_at",
+    verb: "Added",
+  },
+  { key: "photo", label: "Photo", stamp: "created_at", verb: "Added" },
+];
+
+const FICTIONAL_LOG_FIELDS = [
+  { key: "name_given", label: "Name", stamp: "created_at", verb: "Added" },
+  { key: "city", label: "City", stamp: "updated_at", verb: "Updated" },
+  { key: "age", label: "Age", stamp: "updated_at", verb: "Updated" },
+  { key: "job", label: "Job", stamp: "updated_at", verb: "Updated" },
+  { key: "backstory", label: "Backstory", stamp: "updated_at", verb: "Updated" },
+  { key: "notes", label: "Notes", stamp: "updated_at", verb: "Updated" },
+  {
+    key: "personality",
+    label: "Personality",
+    stamp: "updated_at",
+    verb: "Updated",
+  },
+  {
+    key: "preferences",
+    label: "Preferences",
+    stamp: "updated_at",
+    verb: "Updated",
+  },
+  {
+    key: "personal_information",
+    label: "Personal information",
+    stamp: "updated_at",
+    verb: "Updated",
+  },
+  { key: "photo", label: "Photo", stamp: "updated_at", verb: "Updated" },
+];
+
+function SectionTitle({ children, action }) {
+  return (
+    <div className="flex items-center justify-between gap-2 mb-2">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+        {children}
+      </h3>
+      {action}
+    </div>
+  );
+}
+
+function DetailList({ rows }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+      {rows.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-[11px] text-gray-500">{label}</dt>
+          <dd className="text-sm font-medium text-gray-900 truncate">
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Chips({ items }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {items.map((item, idx) => (
+        <span
+          key={idx}
+          className="text-xs bg-gray-100 border border-gray-200/70 px-2 py-0.5 rounded-full text-gray-700"
+        >
+          {item}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function LogbookList({ logbook, fields, formatTime }) {
+  const present = fields.filter((f) => logbook?.[f.key]);
+  if (present.length === 0) {
+    return (
+      <p className="text-xs text-gray-400 py-2">
+        No notes yet. Add what you learn so the next reply stays consistent.
+      </p>
+    );
+  }
+  return (
+    <ul className="divide-y divide-gray-100">
+      {present.map((f) => (
+        <li key={f.key} className="py-2">
+          <p className="text-[11px] font-semibold text-gray-500">{f.label}</p>
+          <p className="text-sm text-gray-900 whitespace-pre-wrap break-words">
+            {logbook[f.key].value}
+          </p>
+          <p className="text-[10px] text-gray-400 mt-0.5">
+            {f.verb} {formatTime(logbook[f.key][f.stamp])}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function ChatInterface() {
   const [reply, setReply] = useState("");
+  // Layout-only state: which panel shows on tablet/mobile, photo tray open
+  const [mobileTab, setMobileTab] = useState("chat");
+  const [showPhotoTray, setShowPhotoTray] = useState(false);
   const [remainingTime, setRemainingTime] = useState(300);
   const [isSending, setIsSending] = useState(false);
   const [userLocalTime, setUserLocalTime] = useState("");
@@ -270,7 +434,8 @@ export default function ChatInterface() {
         `https://operator-api-production-de23.up.railway.app/operator/conversations/${chatData.conversationId}/messages`,
       );
       const data = await res.json();
-      setMessages(data || []);
+      // An error body ({ error }) is not a list; keep the thread renderable
+      setMessages(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to fetch messages:", err);
     } finally {
@@ -302,7 +467,7 @@ export default function ChatInterface() {
         `https://operator-api-production-de23.up.railway.app/operator/private-photos/${chatData.fictionalProfile.id}?conversation_id=${chatData.conversationId}`,
       );
       const data = await res.json();
-      setPrivatePhotos(data || []);
+      setPrivatePhotos(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to fetch private photos:", err);
     } finally {
@@ -743,1300 +908,958 @@ export default function ChatInterface() {
     return <span className="text-sm">{msg.content}</span>;
   };
 
+
+  // ---------- Display helpers (presentation only) ----------
+  const countryCode = ["GB", "US", "CA", "AU", "ZA"].includes(user?.country)
+    ? user.country
+    : "GB";
+  const countryLabel =
+    {
+      GB: "UK",
+      US: "USA",
+      CA: "CA",
+      AU: "AU",
+      ZA: "ZA",
+    }[user?.country] || "INT";
+
+  const timerState =
+    remainingTime < 60 ? "critical" : remainingTime < 120 ? "warning" : "ok";
+  const timerClass = {
+    ok: "bg-white/10 border-white/15 text-white",
+    warning: "bg-amber-400 border-amber-300 text-amber-950",
+    critical: "bg-red-600 border-red-400 text-white animate-pulse",
+  }[timerState];
+
+  const userPhotos = messages.filter(
+    (msg) => msg.sender_type === "real_user" && msg.image_url,
+  );
+  const availablePhotoCount = privatePhotos.filter(
+    (p) => !p.is_sent_to_conversation,
+  ).length;
+
+  const fictionalBio = fictional?.about || fictional?.bio || "No bio provided";
+  const fictionalBioIsLong =
+    fictional?.about?.length > 100 ||
+    fictional?.bio?.length > 100 ||
+    fictional?.about?.split(/\s+/).length > 20 ||
+    fictional?.bio?.split(/\s+/).length > 20;
+  const userBioIsLong =
+    user?.bio?.length > 100 || user?.bio?.split(/\s+/).length > 20;
+
+  const canSend =
+    (reply.length >= 20 || selectedPhotos.length > 0) && !isSending;
+
+  let counterText;
+  let counterClass;
+  if (reply.length >= 20) {
+    counterText = "Ready to send";
+    counterClass = "text-emerald-700";
+  } else if (selectedPhotos.length > 0 && reply.length === 0) {
+    counterText = "Photo only";
+    counterClass = "text-emerald-700";
+  } else if (selectedPhotos.length > 0) {
+    counterText = `${20 - reply.length} more characters, or only the photo is sent`;
+    counterClass = "text-amber-700";
+  } else {
+    counterText = `${20 - reply.length} more characters needed (min. 20)`;
+    counterClass = reply.length === 0 ? "text-gray-500" : "text-red-600";
+  }
+
+  const formatDay = (dateString) => {
+    const d = new Date(dateString);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleDateString([], {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const panelVisibility = (tab) =>
+    `${mobileTab === tab ? "flex" : "hidden"} lg:flex`;
+
+  const iconButton =
+    "h-10 px-3 rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-primary/40 hover:text-primary transition flex items-center gap-1.5 text-sm";
+
+  const openPhotoPicker = () => {
+    setShowPhotoTray(true);
+    setMobileTab("chat");
+  };
+
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-gray-100">
-      {/* Top Bar */}
-      <div className="bg-white shadow-sm border-b flex-shrink-0">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
-          <div className="flex items-center gap-4">
-            <span className="text-sm font-mono bg-gray-100 px-3 py-1 rounded-lg">
-              {operator.username}
+    <div className="h-screen flex flex-col overflow-hidden bg-[#f3eef1]">
+      {/* ---------- Top bar ---------- */}
+      <header className="bg-ink text-white shrink-0 border-b border-white/10">
+        <div className="px-3 sm:px-4 h-14 flex items-center gap-3">
+          <Brand compact />
+          <div className="hidden xl:block">
+            <OperatorBadge operator={operator} />
+          </div>
+          <div className="hidden xl:block h-8 w-px bg-white/10" />
+
+          <div className="flex items-center gap-2 min-w-0">
+            <img
+              src={fictional?.image_url || PROFILE_PLACEHOLDER}
+              alt=""
+              className="w-8 h-8 rounded-full object-cover border border-white/20 shrink-0"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = PROFILE_PLACEHOLDER;
+              }}
+            />
+            <div className="leading-tight min-w-0">
+              <p className="text-[10px] uppercase tracking-[0.15em] text-[#f2d0a9] font-semibold">
+                Replying as
+              </p>
+              <p className="text-sm font-semibold truncate">
+                {fictional?.display_name}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex-1" />
+
+          {/* Countdown */}
+          <div
+            role="timer"
+            className={`h-10 px-3 rounded-lg border flex items-center gap-2 shrink-0 ${timerClass}`}
+            title="Time left to reply"
+          >
+            <Icon name="clock" className="w-4 h-4" />
+            <span className="hidden sm:inline text-xs font-medium opacity-80">
+              Time left
             </span>
-            <span className="text-sm text-gray-500">
-              Replying as: {fictional?.display_name}
+            <span className="font-mono text-lg font-bold tabular-nums">
+              {formatTime(remainingTime)}
             </span>
           </div>
-          <div className="flex gap-3">
-            <button
-              onClick={handleStopChatting}
-              className="px-4 py-2 text-sm bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition"
-            >
-              Stop chatting
-            </button>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 text-sm bg-red-500 text-white rounded-lg hover:bg-red-600 transition"
-            >
-              Logout
-            </button>
-          </div>
+
+          <button
+            onClick={handleStopChatting}
+            className="h-10 px-3 rounded-lg border border-amber-300/40 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20 text-sm font-medium transition flex items-center gap-2 shrink-0"
+            title="Return this message to the queue"
+          >
+            <Icon name="pause" />
+            <span className="hidden md:inline">Stop chatting</span>
+          </button>
+          <button
+            onClick={handleLogout}
+            className="h-10 px-3 rounded-lg border border-white/15 bg-white/5 text-white/85 hover:bg-white/10 hover:text-white text-sm font-medium transition flex items-center gap-2 shrink-0"
+          >
+            <Icon name="logout" />
+            <span className="hidden md:inline">Log out</span>
+          </button>
         </div>
-      </div>
+      </header>
 
-      {/* Main Content */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-7xl mx-auto px-4 py-6 h-full">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-full">
-            {/* LEFT COLUMN - Fictional Profile Details */}
-            <div className="lg:col-span-3 overflow-y-auto h-full space-y-4">
-              {/* Fictional Profile Info */}
-              <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-                <div className="bg-linear-to-r from-primary to-secondary bg-gray-200 px-4 py-3">
-                  <div className="flex items-center gap-4">
-                    <img
-                      src={
-                        fictional?.image_url || "https://via.placeholder.com/64"
-                      }
-                      alt={fictional?.display_name}
-                      onClick={() => setActiveImage(fictional?.image_url)}
-                      className="w-14 h-14 rounded-xl object-cover border-2 border-white/30"
-                      loading="lazy"
-                      onError={(e) => {
-                        e.target.src =
-                          "https://via.placeholder.com/64?text=No+Image";
-                      }}
-                    />
-                    <div>
-                      <h2 className="text-lg font-bold text-black">
-                        {fictional?.display_name}, ({fictional?.name || "N/A"})
-                      </h2>
-                      <p className="text-black text-xs">
-                        {fictional?.city || "Unknown"}, {fictional?.state || ""}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+      {timerState === "critical" && (
+        <div
+          role="alert"
+          className="shrink-0 bg-red-600 text-white text-sm font-medium px-4 py-2 flex items-center justify-center gap-2 text-center"
+        >
+          <Icon name="alert" className="w-4 h-4 shrink-0" />
+          Less than a minute left. At 00:00 you are sent back to the dashboard
+          and an unsent reply is lost.
+        </div>
+      )}
 
-                <div className="p-5">
-                  <div className="mb-5">
-                    <h3 className="text-xs font-semibold text-gray-600 mb-5">
-                      About profile
-                    </h3>
-                    <p className="text-gray-700 text-sm leading-relaxed">
-                      {showFullFictionalBio
-                        ? fictional?.about ||
-                          fictional?.bio ||
-                          "No bio provided"
-                        : truncateText(
-                            fictional?.about ||
-                              fictional?.bio ||
-                              "No bio provided",
-                            100,
-                          )}
-                    </p>
+      {/* ---------- Tabs (below laptop width) ---------- */}
+      <nav
+        className="lg:hidden shrink-0 bg-white border-b border-gray-200 grid grid-cols-3"
+        aria-label="Chat panels"
+      >
+        {[
+          ["user", "Member", user?.display_name],
+          ["chat", "Chat", `${messages.length} messages`],
+          ["profile", "Profile", fictional?.display_name],
+        ].map(([tab, label, sub]) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setMobileTab(tab)}
+            aria-pressed={mobileTab === tab}
+            className={`py-2 px-2 border-b-2 text-center min-w-0 transition ${
+              mobileTab === tab
+                ? "border-primary text-primary"
+                : "border-transparent text-gray-500 hover:text-gray-800"
+            }`}
+          >
+            <span className="block text-sm font-semibold">{label}</span>
+            <span className="block text-[11px] truncate opacity-75">
+              {sub}
+            </span>
+          </button>
+        ))}
+      </nav>
 
-                    {(fictional?.about?.length > 100 ||
-                      fictional?.bio?.length > 100 ||
-                      fictional?.about?.split(/\s+/).length > 20 ||
-                      fictional?.bio?.split(/\s+/).length > 20) && (
-                      <button
-                        onClick={() =>
-                          setShowFullFictionalBio(!showFullFictionalBio)
-                        }
-                        className="text-xs text-primary mt-1 hover:underline focus:outline-none"
-                      >
-                        {showFullFictionalBio ? "Show less" : "Show more"}
-                      </button>
-                    )}
-                  </div>
-                  {/* Fictional Profile Details */}
-                  <div className="space-y-3">
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">
-                        Relationship:
-                      </span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {fictional?.relationship || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Age:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {fictional?.age || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Body Type:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {fictional?.body_type || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Height:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {fictional?.height
-                          ? `${fictional.height} cm`
-                          : "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Eye Color:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {fictional?.eye_color || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1">
-                      <span className="text-xs text-gray-500">Hair Color:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {fictional?.hair_color || "Not specified"}
-                      </span>
-                    </div>
-                  </div>
+      {/* ---------- Three zones ---------- */}
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(250px,280px)_minmax(0,1fr)_minmax(260px,300px)] xl:grid-cols-[300px_minmax(0,1fr)_330px] lg:grid-rows-[minmax(0,1fr)] lg:gap-3 lg:p-3">
+        {/* ===== LEFT: Member (real user) ===== */}
+        <aside
+          className={`${panelVisibility("user")} flex-col flex-1 min-h-0 overflow-y-auto bg-white lg:rounded-xl lg:border lg:border-gray-200`}
+          aria-label="Member details"
+        >
+          <div
+            className={`h-1 shrink-0 bg-gradient-to-r ${countryColors()} lg:rounded-t-xl`}
+          />
+          <div className="p-4 border-b border-gray-100">
+            <p className="text-[10px] uppercase tracking-[0.15em] text-gray-500 font-semibold mb-2">
+              Member
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveImage(user?.profile_img)}
+                className="shrink-0 rounded-xl"
+                aria-label="Enlarge member photo"
+              >
+                <img
+                  src={user?.profile_img || DefaultAvatar}
+                  alt={user?.display_name}
+                  className="w-14 h-14 rounded-xl object-cover bg-gray-100"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null; // prevent infinite loop
+                    e.currentTarget.src = DefaultAvatar;
+                  }}
+                />
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-gray-900 truncate">
+                  {user?.display_name || "User"}
+                  {user?.age ? (
+                    <span className="font-normal text-gray-500">
+                      , {user.age}
+                    </span>
+                  ) : null}
+                </h2>
+                <p className="text-xs text-gray-500 flex items-center gap-1 truncate">
+                  <Icon name="pin" className="w-3.5 h-3.5 shrink-0" />
+                  {user?.city || "Unknown"}, {user?.state || ""}
+                </p>
+                <p className="text-xs text-gray-500 flex items-center gap-1.5 mt-0.5">
+                  <ReactCountryFlag
+                    countryCode={countryCode}
+                    svg
+                    style={{ width: "1.1em", height: "1.1em" }}
+                  />
+                  <span className="font-medium">{countryLabel}</span>
+                  <span className="text-gray-300">•</span>
+                  <span className="font-mono tabular-nums">
+                    {userLocalTime}
+                  </span>
+                </p>
+              </div>
+            </div>
 
-                  {/* Fictional Preferences */}
-                  {fictionalInterests.length > 0 && (
-                    <div className="mt-4 mb-4">
-                      <h4 className="text-xs font-semibold text-gray-600 mb-3">
-                        Preferences
-                      </h4>
-                      <div className="flex flex-wrap gap-1">
-                        {fictionalInterests.slice(0, 8).map((interest, idx) => (
-                          <span
-                            key={idx}
-                            className="text-xs bg-gray-100 px-2 py-0.5 rounded-full text-gray-700"
-                          >
-                            {interest}
-                          </span>
-                        ))}
+            {/* Credits */}
+            <div className="mt-3 flex items-center justify-between rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
+              <span className="text-xs font-medium text-gray-600 flex items-center gap-1.5">
+                <Icon name="coin" className="w-4 h-4 text-secondary-700" />
+                Credits
+              </span>
+              <span
+                className={`text-lg font-bold tabular-nums ${userCredits?.balance < 5 && userCredits?.balance > 0 ? "text-orange-600" : "text-gray-900"}`}
+              >
+                {creditsLoading ? (
+                  <span className="inline-block w-8 h-4 bg-gray-200 animate-pulse rounded"></span>
+                ) : (
+                  (userCredits?.balance ?? 0)
+                )}
+              </span>
+            </div>
+          </div>
+
+          <div className="p-4 space-y-5">
+            {/* About */}
+            <section>
+              <SectionTitle
+                action={
+                  <button
+                    type="button"
+                    className="text-[11px] font-medium text-red-600 hover:text-red-700 px-2 py-0.5 rounded border border-red-200 hover:bg-red-50"
+                  >
+                    Report
+                  </button>
+                }
+              >
+                About member
+              </SectionTitle>
+              <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
+                {showFullUserBio
+                  ? user?.bio || "No bio provided"
+                  : truncateText(user?.bio || "No bio provided", 100)}
+              </p>
+              {userBioIsLong && (
+                <button
+                  onClick={() => setShowFullUserBio(!showFullUserBio)}
+                  className="text-xs font-medium text-primary mt-1 hover:underline"
+                >
+                  {showFullUserBio ? "Show less" : "Show more"}
+                </button>
+              )}
+            </section>
+
+            <section>
+              <SectionTitle>Details</SectionTitle>
+              <DetailList
+                rows={[
+                  ["Gender", user?.gender || "Not specified"],
+                  ["Relationship", user?.marital_status || "Not specified"],
+                  ["Age", user?.age || "Not specified"],
+                  ["Body type", user?.body_type || "Not specified"],
+                  [
+                    "Height",
+                    user?.height ? `${user.height} cm` : "Not specified",
+                  ],
+                  ["Eye colour", user?.eye_color || "Not specified"],
+                  ["Hair colour", user?.hair_color || "Not specified"],
+                  [
+                    "Smoker",
+                    user?.smoker === "Yes"
+                      ? "Yes"
+                      : user?.smoker === "No"
+                        ? "No"
+                        : "Not specified",
+                  ],
+                ]}
+              />
+            </section>
+
+            {userInterests.length > 0 && (
+              <section>
+                <SectionTitle>Preferences</SectionTitle>
+                <Chips items={userInterests.slice(0, 6)} />
+              </section>
+            )}
+
+            {userPhotos.length > 0 && (
+              <section>
+                <SectionTitle>
+                  Photos from member ({userPhotos.length})
+                </SectionTitle>
+                <div className="grid grid-cols-3 gap-2">
+                  {userPhotos.slice(0, 6).map((msg, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => setActiveImage(msg.image_url)}
+                      className="relative aspect-square rounded-lg overflow-hidden border border-gray-200 hover:ring-2 hover:ring-primary transition-all"
+                    >
+                      <img
+                        src={msg.image_url}
+                        alt={`User photo ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/55 text-white text-[9px] text-center py-0.5">
+                        {new Date(msg.created_at).toLocaleDateString()}
                       </div>
-                    </div>
-                  )}
-
-                  {/* Private Photos Gallery */}
-                  <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-                    <div className="px-4 py-3 border-b">
-                      <h3 className="text-sm font-semibold text-gray-700">
-                        Private Photos
-                      </h3>
-                      {selectedPhotos.length > 0 && (
-                        <p className="text-xs text-primary mt-1">
-                          {selectedPhotos.length} photo(s) selected
-                        </p>
-                      )}
-                    </div>
-                    <div className="p-3">
-                      {loadingPhotos ? (
-                        <div className="flex justify-center py-4">
-                          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
-                        </div>
-                      ) : privatePhotos.length === 0 ? (
-                        <p className="text-center text-gray-400 text-xs py-4">
-                          No private photos
-                        </p>
-                      ) : (
-                        <div className="grid grid-cols-3 gap-2">
-                          {privatePhotos.map((photo) => {
-                            const isSelected = selectedPhotos.some(
-                              (p) => p.id === photo.id,
-                            );
-                            const isSent = photo.is_sent_to_conversation;
-
-                            return (
-                              <button
-                                key={photo.id}
-                                onClick={() =>
-                                  !isSent && handleSelectPhoto(photo)
-                                }
-                                disabled={isSent}
-                                className={`relative rounded-lg overflow-hidden aspect-square transition-all ${
-                                  isSent
-                                    ? "opacity-50 cursor-not-allowed"
-                                    : "cursor-pointer hover:ring-2 hover:ring-primary"
-                                } ${isSelected ? "ring-4 ring-green-500 ring-offset-2" : ""}`}
-                              >
-                                <img
-                                  src={photo.image_url}
-                                  alt={photo.caption || "Private photo"}
-                                  className="w-full h-full object-cover"
-                                />
-                                {isSent && (
-                                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                    <svg
-                                      className="w-6 h-6 text-white"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      viewBox="0 0 24 24"
-                                    >
-                                      <path
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth="2"
-                                        d="M5 13l4 4L19 7"
-                                      />
-                                    </svg>
-                                  </div>
-                                )}
-                                {isSelected && !isSent && (
-                                  <div className="absolute top-1 right-1 bg-green-500 rounded-full p-1">
-                                    <svg
-                                      className="w-3 h-3 text-white"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      viewBox="0 0 24 24"
-                                    >
-                                      <path
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth="2"
-                                        d="M5 13l4 4L19 7"
-                                      />
-                                    </svg>
-                                  </div>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Fictional Logbook Button */}
+                    </button>
+                  ))}
+                </div>
+                {userPhotos.length > 6 && (
                   <button
                     onClick={() => {
-                      setNoteType("fictional");
-                      setShowFictionalNoteModal(true);
+                      // Optionally open a modal with all photos
+                      alert(
+                        `Total ${userPhotos.length} photos shared in this conversation`,
+                      );
                     }}
-                    className="w-full mt-4 px-3 py-2 text-xs bg-gray-200 text-gray-600 rounded-lg hover:bg-gray-200 transition"
+                    className="text-xs font-medium text-primary mt-2 hover:underline"
                   >
-                    📝 Personal information
+                    +{userPhotos.length - 6} more
                   </button>
-
-                  {/* Fictional Logbook Display */}
-                  {Object.keys(fictionalLogbook).length > 0 && (
-                    <div className="mt-3 p-2 bg-gray-50 rounded-lg">
-                      <p className="text-xs text-gray-500 mb-1">
-                        New profile note
-                      </p>
-                      {fictionalLogbook.name_given && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong>👤 Name:</strong>{" "}
-                            {fictionalLogbook.name_given.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Added{" "}
-                            {formatLogbookTime(
-                              fictionalLogbook.name_given.created_at,
-                            )}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.city && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong>📍City:</strong>{" "}
-                            {fictionalLogbook.city.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(
-                              fictionalLogbook.city.updated_at,
-                            )}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.age && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong>🎂 Age:</strong>{" "}
-                            {fictionalLogbook.age.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(fictionalLogbook.age.updated_at)}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.job && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong>💼 Job:</strong>{" "}
-                            {fictionalLogbook.job.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(fictionalLogbook.job.updated_at)}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.backstory && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong>📖 Backstory:</strong>{" "}
-                            {fictionalLogbook.backstory.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(
-                              fictionalLogbook.backstory.updated_at,
-                            )}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.notes && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong>Notes:</strong>{" "}
-                            {fictionalLogbook.notes.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(
-                              fictionalLogbook.notes.updated_at,
-                            )}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.personality && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong>🧠 Personality:</strong>{" "}
-                            {fictionalLogbook.personality.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(
-                              fictionalLogbook.personality.updated_at,
-                            )}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.preferences && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong> ❤️ Preferences:</strong>{" "}
-                            {fictionalLogbook.preferences.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(
-                              fictionalLogbook.preferences.updated_at,
-                            )}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.personal_information && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong>📝 Personal Information:</strong>{" "}
-                            {fictionalLogbook.personal_information.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(
-                              fictionalLogbook.personal_information.updated_at,
-                            )}
-                          </p>
-                        </div>
-                      )}
-                      {fictionalLogbook.photo && (
-                        <div className="mb-2">
-                          <p className="text-xs text-gray-700">
-                            <strong> 📷 Photo:</strong>{" "}
-                            {fictionalLogbook.photo.value}
-                          </p>
-
-                          <p className="text-[10px] text-gray-400">
-                            Updated{" "}
-                            {formatLogbookTime(
-                              fictionalLogbook.photo.updated_at,
-                            )}
-                          </p>
-                        </div>
-                      )}
-
-                      {!fictionalLogbook.name_given &&
-                        !fictionalLogbook.backstory &&
-                        !fictionalLogbook.personality &&
-                        !fictionalLogbook.preferences &&
-                        !fictionalLogbook.personal_information &&
-                        !fictionalLogbook.notes &&
-                        !fictionalLogbook.city &&
-                        !fictionalLogbook.age &&
-                        !fictionalLogbook.job && (
-                          <p className="text-xs text-gray-400">No notes</p>
-                        )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* CENTER COLUMN - Conversation */}
-            <div className="lg:col-span-6 h-full">
-              <div className="bg-white rounded-2xl shadow-lg overflow-hidden flex flex-col h-140">
-                {/* Chat Header */}
-                <div
-                  className={`bg-gradient-to-r ${countryColors()} px-4 py-2 flex justify-between items-center flex-shrink-0`}
-                >
-                  <div>
-                    <h3 className="font-semibold text-white text-sm">
-                      Conversation
-                    </h3>
-                    <p className="text-xs text-white/70">
-                      {user?.display_name} ↔ {fictional?.display_name}
-                    </p>
-                  </div>
-                  {/* Country indicator with flag and local time */}
-                  <div className="text-right">
-                    <div className="flex items-center gap-2">
-                      {/* Flag */}
-                      <ReactCountryFlag
-                        countryCode={
-                          user?.country === "GB"
-                            ? "GB"
-                            : user?.country === "US"
-                              ? "US"
-                              : user?.country === "CA"
-                                ? "CA"
-                                : user?.country === "AU"
-                                  ? "AU"
-                                  : user?.country === "ZA"
-                                    ? "ZA"
-                                    : "GB"
-                        }
-                        svg
-                        style={{
-                          width: "1.5em",
-                          height: "1.5em",
-                        }}
-                      />
-                      {/* Country code */}
-                      <span className="font-semibold text-white text-sm">
-                        {user?.country === "GB"
-                          ? "UK"
-                          : user?.country === "US"
-                            ? "USA"
-                            : user?.country === "CA"
-                              ? "CA"
-                              : user?.country === "AU"
-                                ? "AU"
-                                : user?.country === "ZA"
-                                  ? "ZA"
-                                  : "INT"}
-                      </span>
-
-                      {/* Separator */}
-                      <span className="text-white/40 text-xs">•</span>
-                    </div>
-
-                    <p className="text-xs font-mono text-white">
-                      {userLocalTime}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Messages Area */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                  {loadingMessages ? (
-                    <div className="flex justify-center items-center h-full">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-                    </div>
-                  ) : messages.length === 0 ? (
-                    <div className="flex flex-col justify-center items-center h-130 text-center">
-                      <svg
-                        className="w-12 h-12 mb-3 text-gray-300"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="1.5"
-                          d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                        />
-                      </svg>
-                      <p className="text-gray-500 text-sm">No messages yet</p>
-                    </div>
-                  ) : (
-                    <>
-                      {messages.map((msg) => {
-                        const isUser = msg.sender_type === "real_user";
-                        return (
-                          <div
-                            key={msg.id}
-                            className={`flex ${isUser ? "justify-end" : "justify-start"}`}
-                          >
-                            <div
-                              className={`max-w-xs rounded-2xl shadow-sm overflow-hidden ${
-                                isUser
-                                  ? "bg-blue-500 text-white rounded-br-sm"
-                                  : "bg-gray-200 text-gray-800 rounded-bl-sm"
-                              }`}
-                            >
-                              {/* Image on top if exists */}
-                              {msg.image_url && (
-                                <img
-                                  src={msg.image_url}
-                                  onClick={() => setActiveImage(msg.image_url)}
-                                  className="w-full rounded-t-2xl cursor-pointer"
-                                  alt="attachment"
-                                />
-                              )}
-                              {/* Text below image */}
-                              {renderMessageContent(msg) && (
-                                <div className="px-4 py-2">
-                                  <p className="text-sm break-words">
-                                    {renderMessageContent(msg)}
-                                  </p>
-                                  {msg.was_masked && isUser && (
-                                    <span className="text-xs text-yellow-200 mt-1 block">
-                                      🔒 Message masked for privacy
-                                    </span>
-                                  )}
-                                  <p
-                                    className={`text-xs mt-1 ${
-                                      isUser ? "text-white/70" : "text-gray-500"
-                                    }`}
-                                  >
-                                    {formatMessageTime(msg.created_at)}
-                                  </p>
-                                </div>
-                              )}
-                              {/* If only image, no text - still show timestamp */}
-                              {msg.image_url && !msg.content && (
-                                <div className="px-4 py-1">
-                                  <p
-                                    className={`text-xs ${
-                                      isUser ? "text-white/70" : "text-gray-500"
-                                    }`}
-                                  >
-                                    {formatMessageTime(msg.created_at)}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                      <div ref={messagesEndRef} />
-                    </>
-                  )}
-                </div>
-
-                {/* Selected Photos Preview */}
-                {selectedPhotos.length > 0 && (
-                  <div className="mb-2 p-2 bg-gray-100 rounded-lg">
-                    <div className="flex justify-between items-center mb-2">
-                      <span className="text-xs font-medium text-gray-600">
-                        Photos to send ({selectedPhotos.length})
-                      </span>
-                      <button
-                        onClick={() => setSelectedPhotos([])}
-                        className="text-xs text-red-500 hover:text-red-600"
-                      >
-                        clear
-                      </button>
-                    </div>
-                    <div className="flex gap-2 overflow-x-auto">
-                      {selectedPhotos.map((photo) => (
-                        <div
-                          key={photo.id}
-                          className="relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 border-primary"
-                        >
-                          <img
-                            src={photo.image_url}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
-                          <button
-                            onClick={() =>
-                              setSelectedPhotos((prev) =>
-                                prev.filter((p) => p.id !== photo.id),
-                              )
-                            }
-                            className="absolute top-0 right-0 bg-red-500 rounded-full p-0.5"
-                          >
-                            <svg
-                              className="w-3 h-3 text-white"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M6 18L18 6M6 6l12 12"
-                              />
-                            </svg>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
                 )}
+              </section>
+            )}
 
-                {/* Add this before the input area */}
-                {showPrivacyWarning && (
-                  <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3 mb-3 rounded">
-                    <p className="text-sm text-yellow-700 flex items-center gap-2">
-                      <span>⚠️</span>
-                      <span>
-                        Please avoid sharing personal contact information like
-                        phone numbers or emails.
-                        {warningType === "phone" &&
-                          " Phone numbers will be automatically masked."}
-                        {warningType === "email" &&
-                          " Email addresses will be automatically masked."}
-                        {warningType === "social" &&
-                          " Social media handles will be automatically masked."}
-                      </span>
-                    </p>
-                  </div>
-                )}
-
-                {/* Reply Input - Send button beside textarea */}
-                <div className="flex-shrink-0 border-t p-3 bg-gray-50">
-                  {/* Character counter */}
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-xs text-gray-500">Characters</span>
-                    <span
-                      className={`text-xs font-mono ${reply.length < 20 ? "text-red-500" : "text-green-500"}`}
-                    >
-                      {reply.length}/800{" "}
-                      {reply.length < 20 &&
-                        `(${20 - reply.length} more required)`}
-                    </span>
-                  </div>
-
-                  {/* Textarea, Emoji Button, and Send Button - Side by side */}
-                  <div className="flex gap-2 items-end">
-                    {/* Emoji Button with Picker */}
-                    <div className="relative" ref={emojiPickerRef}>
-                      <button
-                        onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-                        className="p-3 rounded-full bg-gray-300 hover:bg-gray-200 transition-colors duration-200"
-                        type="button"
-                      >
-                        <svg
-                          className="w-5 h-5 text-gray-600"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                          />
-                        </svg>
-                      </button>
-
-                      {/* Emoji Picker Dropdown */}
-                      {showEmojiPicker && (
-                        <div className="absolute bottom-full mb-2 left-0 bg-white rounded-lg shadow-xl border border-gray-200 p-2 w-64 z-50">
-                          <div className="grid grid-cols-8 gap-1 max-h-64 overflow-y-auto">
-                            {[
-                              "😀",
-                              "😂",
-                              "😍",
-                              "🤣",
-                              "😊",
-                              "😉",
-                              "😎",
-                              "😢",
-                              "😡",
-                              "👍",
-                              "❤️",
-                              "🔥",
-                              "🎉",
-                              "✨",
-                              "💀",
-                              "👋",
-                              "🙏",
-                              "💯",
-                              "🔞",
-                              "🍆",
-                              "💦",
-                              "👅",
-                              "💋",
-                              "🌹",
-                              "💔",
-                              "😘",
-                              "🥰",
-                              "😈",
-                            ].map((emoji) => (
-                              <button
-                                key={emoji}
-                                onClick={() => handleEmojiSelect(emoji)}
-                                className="text-xl hover:bg-gray-100 rounded p-1 transition-colors"
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Textarea */}
-                    <textarea
-                      value={reply}
-                      onChange={(e) => setReply(e.target.value.slice(0, 800))}
-                      placeholder="Type a message..."
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-primary resize-none text-sm"
-                      rows={2}
-                    />
-
-                    {/* Send Button */}
-                    <button
-                      onClick={handleSendReply}
-                      disabled={reply.length < 20 || isSending}
-                      className={`p-3 rounded-full transition-all duration-300 ${
-                        reply.length >= 20 && !isSending
-                          ? "bg-blue-500 text-white hover:shadow-lg hover:scale-105"
-                          : "bg-gray-300 text-gray-400 cursor-not-allowed"
-                      }`}
-                    >
-                      {isSending ? (
-                        <svg
-                          className="w-5 h-5 animate-spin"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                          />
-                          <path
-                            d="M4 12a8 8 0 018-8"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                          />
-                        </svg>
-                      ) : (
-                        <svg
-                          className="w-5 h-5 transform rotate-45"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-                          />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Timer - moved below */}
-                  <div className="flex items-center gap-1 mt-2">
-                    <svg
-                      className="w-3.5 h-3.5 text-gray-400"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      />
-                      <path
-                        d="M12 6v6l4 2"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      />
-                    </svg>
-                    <span className="text-xs text-gray-500">
-                      Remaining time:
-                    </span>
-                    <span
-                      className={`text-sm font-mono font-bold ${remainingTime < 60 ? "text-red-500" : "text-primary"}`}
-                    >
-                      {formatTime(remainingTime)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT COLUMN - User Details */}
-            <div className="lg:col-span-3 overflow-y-auto h-full space-y-4">
-              <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-                <div className={`bg-linear-to-r ${countryColors()} px-6 py-4`}>
-                  <div className="flex items-center gap-4">
-                    <img
-                      src={user?.profile_img || DefaultAvatar}
-                      alt={user?.display_name}
-                      onClick={() => setActiveImage(user?.profile_img)}
-                      className="w-14 h-14 rounded-xl object-cover border-2 border-white/30"
-                      onError={(e) => {
-                        e.currentTarget.onerror = null; // prevent infinite loop
-                        e.currentTarget.src = DefaultAvatar;
-                      }}
-                    />
-                    <div className="flex-1">
-                      <h2 className="text-lg font-bold text-white">
-                        {user?.display_name || "User"}
-                      </h2>
-                      <p className="text-white/80 text-xs">
-                        {user?.city || "Unknown"}, {user?.state || ""}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="p-5">
-                  <div className="mb-5">
-                    <div className="flex justify-between items-center mb-1">
-                      <h3 className="text-xs font-semibold text-gray-600">
-                        About user
-                      </h3>
-                      <div className="bg-gray-400 px-2 py-1 rounded">
-                        <button className="text-xs text-red-500 hover:text-red-600">
-                          Report
-                        </button>
-                      </div>
-                    </div>
-
-                    <p className="text-gray-700 text-sm leading-relaxed">
-                      {showFullUserBio
-                        ? user?.bio || "No bio provided"
-                        : truncateText(user?.bio || "No bio provided", 100)}
-                    </p>
-
-                    {(user?.bio?.length > 100 ||
-                      user?.bio?.split(/\s+/).length > 20) && (
-                      <button
-                        onClick={() => setShowFullUserBio(!showFullUserBio)}
-                        className="text-xs text-primary mt-1 hover:underline focus:outline-none"
-                      >
-                        {showFullUserBio ? "Show less" : "Show more"}
-                      </button>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Credits:</span>
-                      <span
-                        className={`text-xs font-medium ${userCredits?.balance < 5 && userCredits?.balance > 0 ? "text-orange-500" : "text-gray-700"}`}
-                      >
-                        {creditsLoading ? (
-                          <span className="inline-block w-8 h-3 bg-gray-200 animate-pulse rounded"></span>
-                        ) : (
-                          (userCredits?.balance ?? 0)
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Gender:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {user?.gender || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">
-                        Relationship:
-                      </span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {user?.marital_status || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Age:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {user?.age || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Body Type:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {user?.body_type || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Height:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {user?.height ? `${user.height} cm` : "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1 border-b border-gray-100">
-                      <span className="text-xs text-gray-500">Eye Color:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {user?.eye_color || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1">
-                      <span className="text-xs text-gray-500">Hair Color:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {user?.hair_color || "Not specified"}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-1">
-                      <span className="text-xs text-gray-500">Smoker:</span>
-                      <span className="text-xs font-medium text-gray-700">
-                        {user?.smoker === "Yes"
-                          ? "Yes"
-                          : user?.smoker === "No"
-                            ? "No"
-                            : "Not specified"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* User Preferences */}
-                  {user?.interests?.length > 0 && (
-                    <div className="mb-4 mt-3">
-                      <h4 className="text-xs font-semibold text-gray-600 mb-2">
-                        Preferences
-                      </h4>
-                      <div className="flex flex-wrap gap-2">
-                        {user.interests.slice(0, 6).map((interest, idx) => (
-                          <span
-                            key={idx}
-                            className="text-xs bg-gray-100 px-2 py-0.5 rounded-full text-gray-600"
-                          >
-                            {interest}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* User Sent Photos - Display photos user has sent in this conversation */}
-                  {(() => {
-                    // Filter messages where user sent photos
-                    const userPhotos = messages.filter(
-                      (msg) => msg.sender_type === "real_user" && msg.image_url,
-                    );
-
-                    if (userPhotos.length === 0) return null;
-
-                    return (
-                      <div className="mt-4 mb-4">
-                        <h4 className="text-xs font-semibold text-gray-600 mb-2 flex items-center gap-1">
-                          <svg
-                            className="w-3.5 h-3.5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <rect
-                              x="2"
-                              y="4"
-                              width="20"
-                              height="18"
-                              rx="2"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                            />
-                            <circle
-                              cx="8.5"
-                              cy="9.5"
-                              r="2.5"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                            />
-                            <path
-                              d="M21 15l-5-4-3 3-4-4-5 5"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                          User Photos ({userPhotos.length})
-                        </h4>
-                        <div className="grid grid-cols-3 gap-2">
-                          {userPhotos.slice(0, 6).map((msg, idx) => (
-                            <button
-                              key={idx}
-                              onClick={() => setActiveImage(msg.image_url)}
-                              className="relative aspect-square rounded-lg overflow-hidden border border-gray-200 hover:ring-2 hover:ring-primary transition-all"
-                            >
-                              <img
-                                src={msg.image_url}
-                                alt={`User photo ${idx + 1}`}
-                                className="w-full h-full object-cover"
-                                loading="lazy"
-                              />
-                              <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-[8px] text-center py-0.5">
-                                {new Date(msg.created_at).toLocaleDateString()}
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                        {userPhotos.length > 6 && (
-                          <button
-                            onClick={() => {
-                              // Optionally open a modal with all photos
-                              alert(
-                                `Total ${userPhotos.length} photos shared in this conversation`,
-                              );
-                            }}
-                            className="text-xs text-primary mt-2 hover:underline"
-                          >
-                            +{userPhotos.length - 6} more
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })()}
-
-                  {/* User Logbook Button */}
+            {/* Member logbook */}
+            <section>
+              <SectionTitle
+                action={
                   <button
                     onClick={() => {
                       setNoteType("user");
                       setShowUserNoteModal(true);
                     }}
-                    className="w-full px-3 py-2 text-xs bg-gray-200 text-gray-600 rounded-lg hover:bg-gray-200 transition"
+                    className="text-xs font-semibold text-primary hover:text-primary-700 flex items-center gap-1"
                   >
-                    📝 Personal information
+                    <Icon name="note" className="w-3.5 h-3.5" />
+                    Add note
                   </button>
+                }
+              >
+                Member notes
+              </SectionTitle>
+              <div className="rounded-lg bg-gray-50 border border-gray-100 px-3">
+                <LogbookList
+                  logbook={userLogbook}
+                  fields={USER_LOG_FIELDS}
+                  formatTime={formatLogbookTime}
+                />
+              </div>
+            </section>
+          </div>
+        </aside>
 
-                  {/* User Logbook Display */}
-                  <div className="mt-3 p-2 bg-gray-50 rounded-lg">
-                    <p className="text-xs text-gray-500 mb-1">
-                      New member note
-                    </p>
-                    {Object.keys(userLogbook).length > 0 ? (
-                      <>
-                        {userLogbook.name && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong>👤 Name:</strong> {userLogbook.name.value}
-                            </p>
+        {/* ===== CENTRE: Conversation ===== */}
+        <section
+          className={`${panelVisibility("chat")} flex-col flex-1 min-h-0 bg-white lg:rounded-xl lg:border lg:border-gray-200 overflow-hidden`}
+          aria-label="Conversation"
+        >
+          {/* Conversation header */}
+          <div className="shrink-0 px-4 py-2.5 border-b border-gray-100 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-gray-900 truncate">
+                {user?.display_name}{" "}
+                <span className="text-gray-400 font-normal">with</span>{" "}
+                {fictional?.display_name}
+              </h3>
+              <p className="text-xs text-gray-500">
+                {loadingMessages
+                  ? "Loading messages..."
+                  : `${messages.length} message${messages.length === 1 ? "" : "s"}`}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600 shrink-0">
+              <ReactCountryFlag
+                countryCode={countryCode}
+                svg
+                style={{ width: "1.25em", height: "1.25em" }}
+              />
+              <span className="font-semibold">{countryLabel}</span>
+              <span className="font-mono tabular-nums text-gray-500">
+                {userLocalTime}
+              </span>
+            </div>
+          </div>
 
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(userLogbook.name.created_at)}
-                            </p>
+          {/* Messages Area */}
+          <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-4 bg-[#faf7f8]">
+            {loadingMessages ? (
+              <div className="flex justify-center items-center h-full text-primary">
+                <Spinner className="w-8 h-8" />
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="flex flex-col justify-center items-center h-full text-center">
+                <Icon
+                  name="chat"
+                  className="w-10 h-10 mb-2 text-gray-300"
+                  strokeWidth={1.5}
+                />
+                <p className="text-gray-600 text-sm font-medium">
+                  No messages yet
+                </p>
+                <p className="text-gray-400 text-xs mt-1">
+                  New member messages appear here automatically.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {messages.map((msg, i) => {
+                  const isUser = msg.sender_type === "real_user";
+                  const day = formatDay(msg.created_at);
+                  const prevDay =
+                    i > 0 ? formatDay(messages[i - 1].created_at) : null;
+                  return (
+                    <div key={msg.id}>
+                      {day && day !== prevDay && (
+                        <div className="flex items-center gap-3 my-3">
+                          <div className="flex-1 h-px bg-gray-200" />
+                          <span className="text-[11px] font-medium text-gray-500">
+                            {day}
+                          </span>
+                          <div className="flex-1 h-px bg-gray-200" />
+                        </div>
+                      )}
+                      <div
+                        className={`flex ${isUser ? "justify-start" : "justify-end"}`}
+                      >
+                        <div
+                          className={`max-w-[80%] xl:max-w-[70%] flex flex-col ${isUser ? "items-start" : "items-end"}`}
+                        >
+                          <div
+                            className={`rounded-2xl overflow-hidden ${
+                              isUser
+                                ? "bg-white text-gray-900 border border-gray-200 rounded-bl-md"
+                                : "bg-primary text-white rounded-br-md"
+                            }`}
+                          >
+                            {msg.image_url && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveImage(msg.image_url)}
+                                className="block"
+                                aria-label="Enlarge image"
+                              >
+                                <img
+                                  src={msg.image_url}
+                                  className="max-h-64 w-auto max-w-full object-cover"
+                                  alt="attachment"
+                                />
+                              </button>
+                            )}
+                            {msg.content && (
+                              <div className="px-3.5 py-2 text-[15px] leading-relaxed whitespace-pre-wrap break-words">
+                                {renderMessageContent(msg)}
+                              </div>
+                            )}
                           </div>
-                        )}
-                        {userLogbook.contact && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong> Contact:</strong>{" "}
-                              {userLogbook.contact.value}
-                            </p>
+                          <p className="text-[11px] text-gray-400 mt-0.5 px-1 flex items-center gap-1.5">
+                            <span className="font-medium text-gray-500">
+                              {isUser
+                                ? user?.display_name || "Member"
+                                : fictional?.display_name || "Profile"}
+                            </span>
+                            <span>{formatMessageTime(msg.created_at)}</span>
+                            {msg.was_masked && isUser && (
+                              <span className="text-amber-700">
+                                · masked for privacy
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={messagesEndRef} />
+              </div>
+            )}
+          </div>
 
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(
-                                userLogbook.contact.created_at,
-                              )}
-                            </p>
-                          </div>
-                        )}
-                        {userLogbook.city && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong>📍City:</strong> {userLogbook.city.value}
-                            </p>
+          {/* ---------- Composer ---------- */}
+          <div className="shrink-0 border-t border-gray-200 bg-white p-3 space-y-2">
+            {showPrivacyWarning && (
+              <div
+                role="alert"
+                className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-sm text-amber-800 flex items-start gap-2"
+              >
+                <Icon name="alert" className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>
+                  Please avoid sharing personal contact information like phone
+                  numbers or emails.
+                  {warningType === "phone" &&
+                    " Phone numbers will be automatically masked."}
+                  {warningType === "email" &&
+                    " Email addresses will be automatically masked."}
+                  {warningType === "social" &&
+                    " Social media handles will be automatically masked."}
+                </span>
+              </div>
+            )}
 
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(userLogbook.city.created_at)}
-                            </p>
-                          </div>
-                        )}
-                        {userLogbook.notes && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong>� Notes:</strong>{" "}
-                              {userLogbook.notes.value}
-                            </p>
-
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(userLogbook.notes.created_at)}
-                            </p>
-                          </div>
-                        )}
-                        {userLogbook.job && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong>💼 Job:</strong> {userLogbook.job.value}
-                            </p>
-
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(userLogbook.job.created_at)}
-                            </p>
-                          </div>
-                        )}
-                        {userLogbook.age && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong>🎂 Age:</strong> {userLogbook.age.value}
-                            </p>
-
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(userLogbook.age.created_at)}
-                            </p>
-                          </div>
-                        )}
-                        {userLogbook.personal_information && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong>📝 Personal Information:</strong>{" "}
-                              {userLogbook.personal_information.value}
-                            </p>
-
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(
-                                userLogbook.personal_information.created_at,
-                              )}
-                            </p>
-                          </div>
-                        )}
-                        {userLogbook.sexual_preference && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong>❤️ Sexual Preference:</strong>{" "}
-                              {userLogbook.sexual_preference.value}
-                            </p>
-
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(
-                                userLogbook.sexual_preference.created_at,
-                              )}
-                            </p>
-                          </div>
-                        )}
-                        {userLogbook.photo && (
-                          <div className="mb-2">
-                            <p className="text-xs text-gray-700">
-                              <strong>📷 Photo:</strong>{" "}
-                              {userLogbook.photo.value}
-                            </p>
-
-                            <p className="text-[10px] text-gray-400">
-                              Added{" "}
-                              {formatLogbookTime(userLogbook.photo.created_at)}
-                            </p>
-                          </div>
-                        )}
-                        {!userLogbook.name &&
-                          !userLogbook.contact &&
-                          !userLogbook.city &&
-                          !userLogbook.notes &&
-                          !userLogbook.age &&
-                          !userLogbook.job &&
-                          !userLogbook.photo &&
-                          !userLogbook.sexual_preference &&
-                          !userLogbook.personal_information && (
-                            <p className="text-xs text-gray-400">No notes</p>
-                          )}
-                      </>
-                    ) : (
-                      <p className="text-xs text-gray-400">No notes</p>
-                    )}
-                  </div>
+            {/* Photo picker tray */}
+            {showPhotoTray && (
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-2">
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <span className="text-xs font-semibold text-gray-600">
+                    Private photos of {fictional?.display_name} · pick one
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPhotoTray(false)}
+                    className="text-xs text-gray-500 hover:text-gray-800"
+                  >
+                    Hide
+                  </button>
                 </div>
+                {loadingPhotos ? (
+                  <div className="flex justify-center py-4 text-primary">
+                    <Spinner className="w-6 h-6" />
+                  </div>
+                ) : privatePhotos.length === 0 ? (
+                  <p className="text-center text-gray-400 text-xs py-4">
+                    No private photos for this profile
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-5 sm:grid-cols-8 gap-2 max-h-40 overflow-y-auto p-1">
+                    {privatePhotos.map((photo) => {
+                      const isSelected = selectedPhotos.some(
+                        (p) => p.id === photo.id,
+                      );
+                      const isSent = photo.is_sent_to_conversation;
+
+                      return (
+                        <button
+                          key={photo.id}
+                          onClick={() => !isSent && handleSelectPhoto(photo)}
+                          disabled={isSent}
+                          title={
+                            isSent ? "Already sent in this chat" : "Select photo"
+                          }
+                          className={`relative rounded-md overflow-hidden aspect-square transition-all ${
+                            isSent
+                              ? "opacity-45 cursor-not-allowed"
+                              : "cursor-pointer hover:ring-2 hover:ring-primary"
+                          } ${isSelected ? "ring-[3px] ring-emerald-500 ring-offset-1" : ""}`}
+                        >
+                          <img
+                            src={photo.image_url}
+                            alt={photo.caption || "Private photo"}
+                            className="w-full h-full object-cover"
+                          />
+                          {isSent && (
+                            <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center text-white">
+                              <Icon name="check" className="w-5 h-5" />
+                              <span className="text-[9px] font-semibold">
+                                Sent
+                              </span>
+                            </div>
+                          )}
+                          {isSelected && !isSent && (
+                            <div className="absolute top-1 right-1 bg-emerald-500 rounded-full p-0.5 text-white">
+                              <Icon name="check" className="w-3 h-3" />
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Selected Photos Preview */}
+            {selectedPhotos.length > 0 && (
+              <div className="flex items-center gap-2">
+                {selectedPhotos.map((photo) => (
+                  <div
+                    key={photo.id}
+                    className="relative shrink-0 w-12 h-12 rounded-lg overflow-hidden border-2 border-emerald-500"
+                  >
+                    <img
+                      src={photo.image_url}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      onClick={() =>
+                        setSelectedPhotos((prev) =>
+                          prev.filter((p) => p.id !== photo.id),
+                        )
+                      }
+                      aria-label="Remove photo"
+                      className="absolute top-0 right-0 bg-red-500 text-white rounded-bl-md p-0.5"
+                    >
+                      <Icon name="x" className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                <p className="text-xs text-gray-600 flex-1">
+                  Photo attached ({selectedPhotos.length})
+                </p>
+                <button
+                  onClick={() => setSelectedPhotos([])}
+                  className="text-xs font-medium text-red-600 hover:text-red-700"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
+            <textarea
+              value={reply}
+              onChange={(e) => {
+                const text = e.target.value.slice(0, 800);
+                setReply(text);
+                handleMessageChange(text);
+              }}
+              placeholder={`Write your reply as ${fictional?.display_name || "the profile"}...`}
+              aria-label="Reply"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-[15px] leading-relaxed text-gray-900 placeholder-gray-400 outline-none focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/10 resize-none transition"
+              rows={3}
+            />
+
+            <div className="flex items-center gap-2">
+              {/* Emoji Button with Picker */}
+              <div className="relative" ref={emojiPickerRef}>
+                <button
+                  onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                  className={iconButton}
+                  type="button"
+                  aria-label="Insert emoji"
+                  aria-expanded={showEmojiPicker}
+                >
+                  <Icon name="smile" className="w-5 h-5" />
+                </button>
+
+                {showEmojiPicker && (
+                  <div className="absolute bottom-full mb-2 left-0 bg-white rounded-xl shadow-xl border border-gray-200 p-2 w-72 z-40">
+                    <div className="grid grid-cols-7 gap-1 max-h-64 overflow-y-auto">
+                      {EMOJIS.map((emoji) => (
+                        <button
+                          key={emoji}
+                          type="button"
+                          onClick={() => handleEmojiSelect(emoji)}
+                          className="text-xl hover:bg-gray-100 rounded-md p-1 transition-colors"
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowPhotoTray(!showPhotoTray)}
+                aria-expanded={showPhotoTray}
+                className={`${iconButton} ${showPhotoTray ? "border-primary/40 text-primary bg-primary-50" : ""}`}
+              >
+                <Icon name="photo" className="w-5 h-5" />
+                <span className="hidden sm:inline">Photos</span>
+                <span className="text-xs tabular-nums text-gray-400">
+                  {loadingPhotos ? "…" : availablePhotoCount}
+                </span>
+              </button>
+
+              <div className="flex-1 min-w-0 text-right sm:text-left">
+                <p
+                  className={`text-xs font-medium truncate ${counterClass}`}
+                  aria-live="polite"
+                >
+                  {counterText}
+                </p>
+                <p className="text-[11px] text-gray-400 font-mono tabular-nums">
+                  {reply.length}/800
+                </p>
+              </div>
+
+              <button
+                onClick={handleSendReply}
+                disabled={!canSend}
+                className={`h-11 px-5 rounded-xl text-sm font-semibold flex items-center gap-2 shrink-0 transition ${
+                  canSend
+                    ? "bg-brand-gradient text-white shadow-md hover:shadow-lg"
+                    : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                }`}
+              >
+                {isSending ? (
+                  <Spinner className="w-4 h-4" />
+                ) : (
+                  <Icon name="send" className="w-4 h-4 rotate-90" />
+                )}
+                {isSending ? "Sending..." : "Send"}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* ===== RIGHT: Profile being played ===== */}
+        <aside
+          className={`${panelVisibility("profile")} flex-col flex-1 min-h-0 overflow-y-auto bg-white lg:rounded-xl lg:border lg:border-gray-200`}
+          aria-label="Profile you are playing"
+        >
+          <div className="p-4 border-b border-gray-100 bg-primary-50/60 lg:rounded-t-xl">
+            <p className="text-[10px] uppercase tracking-[0.15em] text-primary font-semibold mb-2">
+              You are playing
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveImage(fictional?.image_url)}
+                className="shrink-0 rounded-xl"
+                aria-label="Enlarge profile photo"
+              >
+                <img
+                  src={fictional?.image_url || PROFILE_PLACEHOLDER}
+                  alt={fictional?.display_name}
+                  className="w-16 h-16 rounded-xl object-cover bg-primary-100 border-2 border-white shadow-sm"
+                  loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null; // prevent infinite loop
+                    e.currentTarget.src = PROFILE_PLACEHOLDER;
+                  }}
+                />
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-gray-900 truncate">
+                  {fictional?.display_name}
+                  {fictional?.age ? (
+                    <span className="font-normal text-gray-500">
+                      , {fictional.age}
+                    </span>
+                  ) : null}
+                </h2>
+                <p className="text-xs text-gray-600 truncate">
+                  Name: {fictional?.name || "N/A"}
+                </p>
+                <p className="text-xs text-gray-500 flex items-center gap-1 truncate">
+                  <Icon name="pin" className="w-3.5 h-3.5 shrink-0" />
+                  {fictional?.city || "Unknown"}, {fictional?.state || ""}
+                </p>
               </div>
             </div>
           </div>
-        </div>
+
+          <div className="p-4 space-y-5">
+            <section>
+              <SectionTitle>About profile</SectionTitle>
+              <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
+                {showFullFictionalBio
+                  ? fictionalBio
+                  : truncateText(fictionalBio, 100)}
+              </p>
+              {fictionalBioIsLong && (
+                <button
+                  onClick={() => setShowFullFictionalBio(!showFullFictionalBio)}
+                  className="text-xs font-medium text-primary mt-1 hover:underline"
+                >
+                  {showFullFictionalBio ? "Show less" : "Show more"}
+                </button>
+              )}
+            </section>
+
+            <section>
+              <SectionTitle>Details</SectionTitle>
+              <DetailList
+                rows={[
+                  ["Relationship", fictional?.relationship || "Not specified"],
+                  ["Age", fictional?.age || "Not specified"],
+                  ["Body type", fictional?.body_type || "Not specified"],
+                  [
+                    "Height",
+                    fictional?.height
+                      ? `${fictional.height} cm`
+                      : "Not specified",
+                  ],
+                  ["Eye colour", fictional?.eye_color || "Not specified"],
+                  ["Hair colour", fictional?.hair_color || "Not specified"],
+                ]}
+              />
+            </section>
+
+            {fictionalInterests.length > 0 && (
+              <section>
+                <SectionTitle>Preferences</SectionTitle>
+                <Chips items={fictionalInterests.slice(0, 8)} />
+              </section>
+            )}
+
+            <section>
+              <SectionTitle>Private photos</SectionTitle>
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
+                <p className="text-xs text-gray-600">
+                  {loadingPhotos
+                    ? "Loading..."
+                    : `${availablePhotoCount} available · ${privatePhotos.length - availablePhotoCount} sent`}
+                </p>
+                <button
+                  type="button"
+                  onClick={openPhotoPicker}
+                  className="text-xs font-semibold text-primary hover:text-primary-700 flex items-center gap-1"
+                >
+                  <Icon name="photo" className="w-3.5 h-3.5" />
+                  Choose
+                </button>
+              </div>
+            </section>
+
+            <section>
+              <SectionTitle
+                action={
+                  <button
+                    onClick={() => {
+                      setNoteType("fictional");
+                      setShowFictionalNoteModal(true);
+                    }}
+                    className="text-xs font-semibold text-primary hover:text-primary-700 flex items-center gap-1"
+                  >
+                    <Icon name="note" className="w-3.5 h-3.5" />
+                    Add note
+                  </button>
+                }
+              >
+                Profile notes
+              </SectionTitle>
+              <div className="rounded-lg bg-gray-50 border border-gray-100 px-3">
+                <LogbookList
+                  logbook={fictionalLogbook}
+                  fields={FICTIONAL_LOG_FIELDS}
+                  formatTime={formatLogbookTime}
+                />
+              </div>
+            </section>
+          </div>
+        </aside>
       </div>
 
-      {/* User Note Modal */}
-      {showUserNoteModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5">
-            <h3 className="text-lg font-semibold mb-4">Add User Information</h3>
-            <div className="space-y-3">
-              <select
-                value={noteCategory}
-                onChange={(e) => setNoteCategory(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="">Select category</option>
-                {userNoteCategories.map((cat) => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-              <textarea
-                value={noteValue}
-                onChange={(e) => setNoteValue(e.target.value)}
-                placeholder="Enter information..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-                rows={4}
-              />
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setShowUserNoteModal(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveUserNote}
-                  className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:opacity-90"
-                >
-                  Save
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Fictional Note Modal */}
-      {showFictionalNoteModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5">
-            <h3 className="text-lg font-semibold mb-4">
-              Add Fictional Profile Information
+      {/* ---------- Note modals (member / profile) ---------- */}
+      {(showUserNoteModal || showFictionalNoteModal) && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="note-modal-title"
+            className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl animate-slide-up"
+          >
+            <p className="text-[11px] uppercase tracking-[0.15em] text-primary font-semibold">
+              {showUserNoteModal ? "Member notes" : "Profile notes"}
+            </p>
+            <h3
+              id="note-modal-title"
+              className="text-lg font-semibold text-gray-900 mb-4"
+            >
+              {showUserNoteModal
+                ? `Add information about ${user?.display_name || "the member"}`
+                : `Add information about ${fictional?.display_name || "the profile"}`}
             </h3>
             <div className="space-y-3">
-              <select
-                value={noteCategory}
-                onChange={(e) => setNoteCategory(e.target.value)}
-                className="w-100 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="">Select category</option>
-                {fictionalNoteCategories.map((cat) => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-              <textarea
-                value={noteValue}
-                onChange={(e) => setNoteValue(e.target.value)}
-                placeholder="Enter information..."
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-                rows={4}
-              />
-              <div className="flex gap-3">
+              <label className="block">
+                <span className="text-xs font-medium text-gray-600">
+                  Category
+                </span>
+                <select
+                  value={noteCategory}
+                  onChange={(e) => setNoteCategory(e.target.value)}
+                  className="mt-1 w-full h-11 px-3 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/10"
+                >
+                  <option value="">Select category</option>
+                  {(showUserNoteModal
+                    ? userNoteCategories
+                    : fictionalNoteCategories
+                  ).map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-xs font-medium text-gray-600">
+                  Information
+                </span>
+                <textarea
+                  value={noteValue}
+                  onChange={(e) => setNoteValue(e.target.value)}
+                  placeholder="Enter information..."
+                  className="mt-1 w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/10 resize-none"
+                  rows={4}
+                />
+              </label>
+              <div className="flex gap-3 pt-1">
                 <button
-                  onClick={() => setShowFictionalNoteModal(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                  onClick={() =>
+                    showUserNoteModal
+                      ? setShowUserNoteModal(false)
+                      : setShowFictionalNoteModal(false)
+                  }
+                  className="flex-1 h-11 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={handleSaveFictionalNote}
-                  className="flex-1 px-4 py-2 bg-gray-500 text-black rounded-lg hover:opacity-90"
+                  onClick={
+                    showUserNoteModal
+                      ? handleSaveUserNote
+                      : handleSaveFictionalNote
+                  }
+                  disabled={!noteCategory}
+                  className="flex-1 h-11 rounded-xl bg-brand-gradient text-white text-sm font-semibold shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save
+                  Save note
                 </button>
               </div>
             </div>
@@ -2046,13 +1869,20 @@ export default function ChatInterface() {
 
       {activeImage && (
         <div
-          className="fixed inset-0 bg-black/90 flex items-center justify-center z-50"
+          className="fixed inset-0 bg-black/90 flex items-center justify-center z-50 p-4"
           onClick={() => setActiveImage(null)}
         >
+          <button
+            type="button"
+            aria-label="Close image"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20"
+          >
+            <Icon name="x" className="w-5 h-5" />
+          </button>
           <img
             src={activeImage}
             alt="preview"
-            className="max-w-[90vw] max-h-[90vh] border border-white rounded-lg"
+            className="max-w-[90vw] max-h-[90vh] rounded-lg"
           />
         </div>
       )}

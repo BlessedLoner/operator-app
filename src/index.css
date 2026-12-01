@@ -1,128 +1,125 @@
-/* Tailwind CSS v4 import */
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Inter:wght@400;500;600;700&display=swap");
+
 @import "tailwindcss";
 
-/* Font imports */
-@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Crimson+Text:wght@400&display=swap");
+/* ------------------------------------------------------------------ */
+/* Theme: StripPals operator tokens (become Tailwind classes such as   */
+/* bg-primary, text-primary, ring-primary/30, from-secondary/5)        */
+/* ------------------------------------------------------------------ */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", ui-serif, Georgia, serif;
 
-/* Base styles - keep but don't conflict with Tailwind */
-:root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* Primary: plum (readable with white text) */
+  --color-primary: #8b4b6b;
+  --color-primary-50: #f7f2f5;
+  --color-primary-100: #ede1e8;
+  --color-primary-200: #dbc4d1;
+  --color-primary-300: #c5a3b7;
+  --color-primary-400: #ab7791;
+  --color-primary-500: #8b4b6b;
+  --color-primary-600: #7a4159;
+  --color-primary-700: #663548;
+  --color-primary-800: #522a37;
+  --color-primary-900: #3e1f27;
+
+  /* Secondary: warm gold */
+  --color-secondary: #d4a574;
+  --color-secondary-50: #fdf8f3;
+  --color-secondary-100: #f9efe3;
+  --color-secondary-200: #f2dfc7;
+  --color-secondary-300: #e8cfa7;
+  --color-secondary-500: #d4a574;
+  --color-secondary-700: #a67d4d;
+
+  /* Accent: peach */
+  --color-accent: #e8b4a0;
+
+  /* Dark plum used by headers */
+  --color-ink: #14060a;
+
+  --animate-slide-up: slideUp 0.25s ease-out;
+  --animate-fade-in: fadeIn 0.2s ease-out;
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 
-/* Remove conflicting body styles - Tailwind handles centering */
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+/* Brand gradient for primary actions: class "bg-brand-gradient" */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(110deg, #7d3f61, #a95f78 52%, #d4a574);
 }
 
-/* Typography */
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: "Playfair Display", serif;
-}
+/* ------------------------------------------------------------------ */
+/* Base styles (layered, so Tailwind utility classes always win)       */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
 
-/* Link styles */
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    background-color: #f7f3f5;
+    color: #1f1418;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-/* Button base styles */
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
+  /* Tailwind v4 defaults buttons to cursor: default */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 
-/* Custom component classes */
-.btn-primary {
-  border-radius: 0.5rem;
-  background-color: rgb(212 165 116);
-  padding-top: 0.75rem;
-  padding-bottom: 0.75rem;
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
-  font-weight: 600;
-  color: rgb(255 255 255);
-  transition-property: all;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 300ms;
-  box-shadow: 0 2px 8px rgba(44, 24, 16, 0.12);
-}
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 
-.btn-primary:hover {
-  transform: translateY(-0.125rem);
-  background-color: rgb(193 150 96);
-  box-shadow: 0 4px 12px rgba(44, 24, 16, 0.16);
-}
+  /* Thin, brand-coloured scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 75, 107, 0.35) transparent;
+  }
 
-.card {
-  border-radius: 0.75rem;
-  background-color: rgb(247 243 240);
-  padding: 1.5rem;
-  box-shadow: 0 4px 20px rgba(44, 24, 16, 0.08);
-}
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
 
-.form-input {
-  width: 100%;
-  border-radius: 0.5rem;
-  border-width: 1px;
-  border-color: rgb(212 165 116 / 0.2);
-  background-color: rgb(254 252 250);
-  padding-left: 1rem;
-  padding-right: 1rem;
-  padding-top: 0.75rem;
-  padding-bottom: 0.75rem;
-  transition-property: all;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 300ms;
-}
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-.form-input:focus {
-  border-color: rgb(212 165 116);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  --tw-ring-color: rgb(212 165 116 / 0.3);
-}
+  ::-webkit-scrollbar-thumb {
+    background: rgba(139, 75, 107, 0.35);
+    border-radius: 999px;
+  }
 
-/* Utility classes (in case Tailwind doesn't have them) */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border-width: 0;
-}
-
-.emoji {
-  font-family:
-    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-}
-
-.flag-emoji {
-  font-family:
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
-    "Noto Color Emoji", sans-serif;
-  font-style: normal;
-  font-weight: normal;
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(139, 75, 107, 0.6);
+  }
 }

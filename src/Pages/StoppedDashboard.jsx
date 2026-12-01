@@ -2,6 +2,12 @@
 import { useEffect, useState, useRef } from "react";
 import { apiFetch, signOutOperator } from "../lib/api";
 import { useNavigate } from "react-router-dom";
+import {
+  AppHeader,
+  FullPageSpinner,
+  Icon,
+  Spinner,
+} from "../components/OperatorUI";
 
 export default function StoppedDashboard() {
   const [operator, setOperator] = useState(null);
@@ -141,165 +147,171 @@ export default function StoppedDashboard() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading operator data...</p>
-        </div>
-      </div>
-    );
+    return <FullPageSpinner label="Loading operator data..." />;
   }
 
   if (error && waiting && !assignedConversation) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="bg-red-100 text-red-700 p-4 rounded-lg mb-4">
-            <p className="font-semibold">Connection Error</p>
-            <p className="text-sm">{error}</p>
+      <div className="min-h-screen bg-[#f7f3f5] flex flex-col">
+        <AppHeader operator={operator} onLogout={handleLogout} />
+        <main className="flex-1 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-gray-200/80 p-8 max-w-sm w-full text-center">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+              <Icon name="alert" className="w-6 h-6" />
+            </div>
+            <h1 className="text-lg font-semibold text-gray-900 mt-4">
+              Connection error
+            </h1>
+            <p role="alert" className="text-sm text-gray-500 mt-1 break-words">
+              {error}
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => window.location.reload()}
+                className="flex-1 h-11 rounded-xl bg-brand-gradient text-white text-sm font-semibold shadow-md"
+              >
+                Retry
+              </button>
+              <button
+                onClick={handleLogout}
+                className="flex-1 h-11 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:border-primary/40 hover:text-primary transition"
+              >
+                Log out
+              </button>
+            </div>
           </div>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 bg-orange-500 text-white rounded-lg"
-          >
-            Retry
-          </button>
-          <button
-            onClick={handleLogout}
-            className="ml-3 px-4 py-2 bg-gray-500 text-white rounded-lg"
-          >
-            Logout
-          </button>
-        </div>
+        </main>
       </div>
     );
   }
 
   if (waiting && !assignedConversation) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500 mx-auto mb-4"></div>
-          <h2 className="text-xl font-semibold text-gray-700">
-            Waiting for stopped conversations...
-          </h2>
-          <p className="text-gray-500 mt-2">
-            Time waiting: {Math.floor(waitingTime / 60)}:
-            {(waitingTime % 60).toString().padStart(2, "0")}
-          </p>
-          <p className="text-xs text-gray-400 mt-4">
-            Make sure there are inactive conversations in the stopped_queue
-            table
-          </p>
-          <button
-            onClick={handleLogout}
-            className="mt-6 px-4 py-2 bg-gray-500 text-white rounded-lg"
-          >
-            Logout
-          </button>
-        </div>
+      <div className="min-h-screen bg-[#f7f3f5] flex flex-col">
+        <AppHeader operator={operator} onLogout={handleLogout} />
+        <main className="flex-1 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-gray-200/80 shadow-[0_8px_30px_rgba(50,20,35,0.06)] p-8 sm:p-10 max-w-md w-full text-center">
+            <div className="relative w-16 h-16 mx-auto">
+              <div className="absolute inset-0 rounded-full border-4 border-primary-100" />
+              <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-primary animate-spin" />
+            </div>
+            <p className="mt-6 text-[11px] uppercase tracking-[0.2em] text-primary font-semibold">
+              Stopped conversations
+            </p>
+            <h1 className="text-xl font-semibold text-gray-900 mt-1">
+              Waiting for stopped conversations...
+            </h1>
+            <div className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gray-50 border border-gray-100 px-4 py-2">
+              <Icon name="clock" className="w-4 h-4 text-gray-400" />
+              <span className="text-sm text-gray-500">Time waiting</span>
+              <span className="font-mono font-bold text-gray-900 tabular-nums">
+                {Math.floor(waitingTime / 60)}:
+                {(waitingTime % 60).toString().padStart(2, "0")}
+              </span>
+            </div>
+            <p className="text-xs text-gray-400 mt-4">
+              Make sure there are inactive conversations in the stopped_queue
+              table
+            </p>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-orange-500 to-red-500 shadow-sm sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-2xl font-bold text-white">
-                Stopped Operator Dashboard
-              </h1>
-              <p className="text-white/80 text-sm">Re-engage inactive users</p>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 text-sm bg-white/20 text-white rounded-lg hover:bg-white/30 transition"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#f7f3f5]">
+      <AppHeader operator={operator} onLogout={handleLogout}>
+        <span className="hidden md:inline-flex items-center gap-2 rounded-full bg-[#f2d0a9]/15 border border-[#f2d0a9]/30 px-3 py-1 text-xs font-semibold text-[#f2d0a9]">
+          Re-engage inactive users
+        </span>
+      </AppHeader>
 
-      <div className="max-w-4xl mx-auto p-6">
-        <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
+      <main className="max-w-3xl mx-auto p-4 sm:p-6">
+        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-[0_8px_30px_rgba(50,20,35,0.06)] overflow-hidden">
           {/* Conversation Info */}
-          <div className="p-6 border-b">
-            <div className="flex justify-between items-start">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">
-                  {assignedConversation?.user?.display_name || "Unknown User"}
-                </h2>
-                <p className="text-gray-500">
-                  {assignedConversation?.user?.age} years old •{" "}
-                  {assignedConversation?.user?.city},{" "}
-                  {assignedConversation?.user?.country}
-                </p>
-              </div>
-              <div className="text-right">
-                <div className="bg-orange-100 rounded-lg p-3">
-                  <p className="text-xs text-orange-600 mb-1">Replying as:</p>
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={
-                        assignedConversation?.fictional?.image_url ||
-                        "/default-avatar.png"
-                      }
-                      className="w-8 h-8 rounded-full object-cover"
-                      alt=""
-                      onError={(e) => {
-                        e.target.src = "/default-avatar.png";
-                      }}
-                    />
-                    <span className="font-semibold text-orange-700">
-                      {assignedConversation?.fictional?.display_name ||
-                        "Unknown"}
-                    </span>
-                  </div>
-                </div>
+          <div className="p-5 sm:p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                Member
+              </p>
+              <h1 className="text-xl font-semibold text-gray-900 truncate">
+                {assignedConversation?.user?.display_name || "Unknown User"}
+              </h1>
+              <p className="text-sm text-gray-500">
+                {assignedConversation?.user?.age} years old •{" "}
+                {assignedConversation?.user?.city},{" "}
+                {assignedConversation?.user?.country}
+              </p>
+            </div>
+            <div className="rounded-xl bg-primary-50 border border-primary-100 px-3 py-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+                Replying as
+              </p>
+              <div className="flex items-center gap-2 mt-1">
+                <img
+                  src={
+                    assignedConversation?.fictional?.image_url ||
+                    "/default-avatar.png"
+                  }
+                  className="w-8 h-8 rounded-full object-cover bg-primary-100"
+                  alt=""
+                  onError={(e) => {
+                    e.currentTarget.onerror = null; // prevent infinite loop
+                    e.currentTarget.src = "/default-avatar.png";
+                  }}
+                />
+                <span className="font-semibold text-primary-800">
+                  {assignedConversation?.fictional?.display_name || "Unknown"}
+                </span>
               </div>
             </div>
           </div>
 
           {/* Message Input */}
-          <div className="p-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Your Re-engagement Message
+          <div className="p-5 sm:p-6">
+            <label
+              htmlFor="reengage-message"
+              className="block text-sm font-medium text-gray-700 mb-2"
+            >
+              Your re-engagement message
             </label>
             <textarea
+              id="reengage-message"
               value={message}
               onChange={(e) => setMessage(e.target.value.slice(0, 500))}
               placeholder="Send a message to bring the user back..."
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent resize-none"
-              rows={4}
+              className="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-[15px] leading-relaxed outline-none focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/10 resize-none transition"
+              rows={5}
             />
-            <div className="flex justify-between items-center mt-3">
-              <span className="text-xs text-gray-400">
+            <div className="flex justify-between items-center mt-3 gap-3">
+              <span className="text-xs text-gray-500 tabular-nums">
                 {message.length}/500 characters
               </span>
               <button
                 onClick={handleSendMessage}
                 disabled={!message.trim() || isSending}
-                className="px-6 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg hover:opacity-90 disabled:opacity-50"
+                className="h-11 px-6 rounded-xl bg-brand-gradient text-white text-sm font-semibold shadow-md hover:shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
+                {isSending ? (
+                  <Spinner className="w-4 h-4" />
+                ) : (
+                  <Icon name="send" className="w-4 h-4 rotate-90" />
+                )}
                 {isSending ? "Sending..." : "Send Message"}
               </button>
             </div>
           </div>
 
           {/* Tips */}
-          <div className="bg-orange-50 p-4">
-            <p className="text-xs text-orange-600">
-              💡 Tip: Be friendly and remind them why they enjoyed the
+          <div className="bg-secondary-50 border-t border-secondary-100 px-5 sm:px-6 py-3">
+            <p className="text-xs text-secondary-700">
+              Tip: Be friendly and remind them why they enjoyed the
               conversation!
             </p>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

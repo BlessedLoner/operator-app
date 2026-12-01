@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Brand, Icon, Spinner } from "../components/OperatorUI";
 
 export default function Login() {
   const [username, setUsername] = useState("");
@@ -39,138 +40,111 @@ export default function Login() {
     }
   }
 
+  const inputClass =
+    "w-full h-12 pl-11 pr-4 rounded-xl bg-gray-50 border border-gray-200 text-gray-900 placeholder-gray-400 outline-none focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/10 transition";
+
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold text-black mb-2">Operator Login</h2>
-          <p className="text-gray-700 text-sm">Access the operator dashboard</p>
+    <div
+      className="min-h-screen flex items-center justify-center p-4"
+      style={{
+        background:
+          "radial-gradient(circle at 85% 15%, rgba(247, 209, 170, 0.22), transparent 45%), linear-gradient(135deg, #20070d 0%, #4a1c25 55%, #683039 100%)",
+      }}
+    >
+      <div className="w-full max-w-sm">
+        <div className="flex flex-col items-center mb-6">
+          <Brand />
+          <h1 className="mt-5 text-2xl font-semibold text-white">
+            Operator sign in
+          </h1>
+          <p className="text-sm text-white/60 mt-1">
+            Use the username and password from your manager.
+          </p>
         </div>
 
-        <div className="bg-gray-100 rounded-1xl p-8 border border-white/20">
-          <form onSubmit={handleLogin} className="space-y-6">
+        <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.35)] p-6 sm:p-7">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-gray-700 text-sm font-medium mb-2">
+              <label
+                htmlFor="op-username"
+                className="block text-sm font-medium text-gray-700 mb-1.5"
+              >
                 Username
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg
-                    className="h-5 w-5 text-gray-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                    />
-                  </svg>
-                </div>
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                  <Icon name="user" className="h-5 w-5" />
+                </span>
                 <input
+                  id="op-username"
                   type="text"
-                  placeholder="Enter your username"
+                  autoComplete="username"
+                  placeholder="Your username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 bg-gray-100 border border-blue-500/50 rounded-xl text-black placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition-all duration-200"
+                  className={inputClass}
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-gray-700 text-sm font-medium mb-2">
+              <label
+                htmlFor="op-password"
+                className="block text-sm font-medium text-gray-700 mb-1.5"
+              >
                 Password
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg
-                    className="h-5 w-5 text-gray-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                    />
-                  </svg>
-                </div>
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                  <Icon name="lock" className="h-5 w-5" />
+                </span>
                 <input
+                  id="op-password"
                   type="password"
-                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  placeholder="Your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 bg-gray-100 border border-blue-500/50 rounded-xl text-black placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition-all duration-200"
+                  className={inputClass}
                   required
                 />
               </div>
             </div>
 
             {error && (
-              <div className="bg-red-500 border border-red-700 rounded-xl p-3">
-                <p className="text-white text-sm text-center">{error}</p>
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+              >
+                <Icon name="alert" className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>{error}</span>
               </div>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-blue-500 text-white font-semibold rounded-xl hover:shadow-lg hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full h-12 rounded-xl bg-brand-gradient text-white font-semibold shadow-md hover:shadow-lg transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
-                  <svg
-                    className="animate-spin h-5 w-5"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  <span>Logging in...</span>
+                  <Spinner className="h-5 w-5" />
+                  <span>Signing in...</span>
                 </>
               ) : (
                 <>
-                  <span>Login</span>
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M13 7l5 5m0 0l-5 5m5-5H6"
-                    />
-                  </svg>
+                  <span>Sign in</span>
+                  <Icon name="arrowRight" className="w-5 h-5" />
                 </>
               )}
             </button>
           </form>
-
-          <div className="mt-6 text-center">
-            <p className="text-gray-500 text-xs">Secure operator access only</p>
-          </div>
         </div>
+
+        <p className="mt-5 text-center text-xs text-white/45">
+          Secure operator access only
+        </p>
       </div>
     </div>
   );

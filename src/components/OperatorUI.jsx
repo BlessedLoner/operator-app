@@ -1,0 +1,165 @@
+// Shared look for the operator screens: icons, header, spinner.
+// Purely presentational: no data fetching or state here.
+
+const ICON_PATHS = {
+  chat: "M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z",
+  clock: "M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z",
+  logout:
+    "M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1",
+  user: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z",
+  lock: "M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z",
+  send: "M12 19l9 2-9-18-9 18 9-2zm0 0v-8",
+  smile:
+    "M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
+  photo:
+    "M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z",
+  check: "M5 13l4 4L19 7",
+  x: "M6 18L18 6M6 6l12 12",
+  pause: "M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z",
+  arrowLeft: "M10 19l-7-7m0 0l7-7m-7 7h18",
+  arrowRight: "M13 7l5 5m0 0l-5 5m5-5H6",
+  note: "M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z",
+  alert:
+    "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z",
+  pin: "M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z",
+  coin: "M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
+  inbox:
+    "M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4",
+  chart:
+    "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z",
+  refresh:
+    "M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15",
+};
+
+export function Icon({ name, className = "w-4 h-4", strokeWidth = 2 }) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={strokeWidth}
+        d={ICON_PATHS[name]}
+      />
+    </svg>
+  );
+}
+
+export function Spinner({ className = "w-5 h-5" }) {
+  return (
+    <svg
+      className={`animate-spin ${className}`}
+      fill="none"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <circle
+        className="opacity-25"
+        cx="12"
+        cy="12"
+        r="10"
+        stroke="currentColor"
+        strokeWidth="4"
+      />
+      <path
+        className="opacity-75"
+        fill="currentColor"
+        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+      />
+    </svg>
+  );
+}
+
+export function FullPageSpinner({ label }) {
+  return (
+    <div className="min-h-screen bg-[#f7f3f5] flex flex-col items-center justify-center gap-3 text-primary">
+      <Spinner className="w-10 h-10" />
+      {label && <p className="text-sm text-gray-500">{label}</p>}
+    </div>
+  );
+}
+
+export function Brand({ compact = false }) {
+  return (
+    <div className="flex items-center gap-2 min-w-0">
+      <div
+        className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm font-bold shrink-0"
+        style={{
+          backgroundImage: "linear-gradient(135deg, #7d3f61, #d4a574)",
+        }}
+      >
+        S
+      </div>
+      {!compact && (
+        <div className="leading-tight min-w-0">
+          <p className="font-serif text-white text-base font-semibold truncate">
+            StripPals
+          </p>
+          <p className="text-[10px] uppercase tracking-[0.2em] text-[#f2d0a9] font-semibold">
+            Operator
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TYPE_LABELS = {
+  regular: "Regular",
+  stopped: "Stopped",
+  poke: "Poke",
+  outreach: "Outreach",
+};
+
+export function OperatorBadge({ operator }) {
+  const type = operator?.operator_type || "regular";
+  return (
+    <div className="flex items-center gap-2 min-w-0">
+      <div className="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-[#f2d0a9] shrink-0">
+        <Icon name="user" className="w-4 h-4" />
+      </div>
+      <div className="leading-tight min-w-0">
+        <p className="text-sm font-semibold text-white truncate">
+          {operator?.username || "Operator"}
+        </p>
+        <p className="text-[11px] text-white/60">
+          {TYPE_LABELS[type] || type} operator
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// Dark plum top bar. `children` goes in the middle (status), `actions` on the right.
+export function AppHeader({ operator, onLogout, actions, children }) {
+  return (
+    <header className="bg-ink text-white border-b border-white/10 shrink-0 sticky top-0 z-30">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-4">
+        <Brand />
+        <div className="hidden sm:block h-8 w-px bg-white/10" />
+        <div className="hidden sm:block">
+          <OperatorBadge operator={operator} />
+        </div>
+        <div className="flex-1 min-w-0 flex justify-center">{children}</div>
+        <div className="flex items-center gap-2 shrink-0">
+          {actions}
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="h-9 px-3 rounded-lg border border-white/15 bg-white/5 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white transition flex items-center gap-2"
+            >
+              <Icon name="logout" />
+              <span className="hidden sm:inline">Log out</span>
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

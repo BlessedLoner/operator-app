@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import { apiFetch } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
+import { AppHeader, Icon } from "../components/OperatorUI";
 
 export default function WaitingRoom() {
   const [waitingTime, setWaitingTime] = useState(0);
@@ -179,72 +180,91 @@ export default function WaitingRoom() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-      <div className="text-center">
-        <div className="bg-white rounded-2xl p-8 md:p-12 max-w-md w-full shadow-lg">
+    <div className="min-h-screen bg-[#f7f3f5] flex flex-col">
+      <AppHeader
+        operator={operator}
+        actions={
+          <button
+            type="button"
+            onClick={() => navigate("/dashboard")}
+            className="h-9 px-3 rounded-lg border border-white/15 bg-white/5 text-sm font-medium text-white/85 hover:bg-white/10 hover:text-white transition flex items-center gap-2"
+          >
+            <Icon name="arrowLeft" />
+            <span className="hidden sm:inline">Dashboard</span>
+          </button>
+        }
+      >
+        <span className="hidden md:inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-semibold text-emerald-200">
+          <span className="relative flex w-2 h-2">
+            <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+            <span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-400" />
+          </span>
+          {isStopped ? "Looking for stopped chats" : "In queue"}
+        </span>
+      </AppHeader>
+
+      <main className="flex-1 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl border border-gray-200/80 shadow-[0_8px_30px_rgba(50,20,35,0.06)] p-8 sm:p-10 max-w-md w-full text-center">
           {/* Spinner Animation */}
           <div className="flex justify-center mb-6">
-            <div className="relative">
-              <div className="w-24 h-24">
-                <div className="absolute inset-0 rounded-full border-[6px] border-gray-200"></div>
-                <div className="absolute inset-0 rounded-full border-[6px] border-transparent border-t-primary border-r-secondary border-b-accent border-l-transparent animate-spin"></div>
-                <div className="absolute -inset-1 rounded-full border-2 border-primary/20 animate-ping"></div>
-              </div>
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="w-12 h-12 rounded-full bg-white shadow-lg flex items-center justify-center">
-                  <svg
-                    className="w-6 h-6 text-primary animate-pulse"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                    />
-                  </svg>
-                </div>
+            <div className="relative w-20 h-20">
+              <div className="absolute inset-0 rounded-full border-[5px] border-primary-100" />
+              <div className="absolute inset-0 rounded-full border-[5px] border-transparent border-t-primary border-r-secondary animate-spin" />
+              <div className="absolute inset-0 flex items-center justify-center text-primary">
+                <Icon name="chat" className="w-7 h-7" />
               </div>
             </div>
           </div>
 
-          <h2 className="text-2xl font-bold text-black mb-2">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-semibold">
+            {isStopped ? "Stopped conversations" : "Waiting room"}
+          </p>
+          <h1 className="text-2xl font-semibold text-gray-900 mt-1">
             Waiting for a new message
-          </h2>
-          <p className="text-gray-600 text-sm mb-6">
-            Stay on this page. A message will appear automatically.
+          </h1>
+          <p className="text-gray-500 text-sm mt-2">
+            Stay on this page. The chat opens automatically as soon as a
+            message is assigned to you.
           </p>
 
-          <div className="bg-gray-100 rounded-xl p-4 mb-6">
-            <p className="text-gray-600 text-sm">Waiting time</p>
-            <p className="text-3xl font-mono font-bold text-primary">
-              {formatTime(waitingTime)}
-            </p>
-          </div>
-
-          <div className="bg-gray-100 rounded-xl p-2 mb-6">
-            <p className="text-gray-500 text-xs">
-              Last checked: {lastChecked}
-              {isConnecting && (
-                <span className="ml-2 text-primary">• Checking...</span>
-              )}
-            </p>
+          <div className="mt-6 grid grid-cols-2 gap-3 text-left">
+            <div className="rounded-xl bg-gray-50 border border-gray-100 p-4">
+              <p className="text-xs font-medium text-gray-500 flex items-center gap-1.5">
+                <Icon name="clock" className="w-3.5 h-3.5" />
+                Waiting time
+              </p>
+              <p className="text-2xl font-mono font-bold text-gray-900 mt-1 tabular-nums">
+                {formatTime(waitingTime)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-gray-50 border border-gray-100 p-4">
+              <p className="text-xs font-medium text-gray-500 flex items-center gap-1.5">
+                <Icon name="refresh" className="w-3.5 h-3.5" />
+                Last checked
+              </p>
+              <p className="text-sm font-semibold text-gray-900 mt-2 tabular-nums">
+                {lastChecked}
+              </p>
+              <p
+                className={`text-xs mt-0.5 ${isConnecting ? "text-primary" : "text-gray-400"}`}
+              >
+                {isConnecting ? "Checking now..." : "Checks every 5 seconds"}
+              </p>
+            </div>
           </div>
 
           <button
             onClick={() => navigate("/dashboard")}
-            className="w-full px-4 py-2 text-sm bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition"
+            className="mt-6 w-full h-11 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:border-primary/40 hover:text-primary transition"
           >
             Back to Dashboard
           </button>
 
           <p className="text-xs text-gray-400 mt-4">
-            Operator: {operator?.username}
+            Signed in as {operator?.username}
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
