@@ -4,6 +4,7 @@ import ReactCountryFlag from "react-country-flag";
 import DefaultAvatar from "../assets/default-avatar-male.svg";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
 import { detectSensitiveInfo } from "../utils/sensitiveInfoDetector";
+import { getMemberTimeZone, formatMemberTime } from "../utils/memberTimeZone";
 import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
 import {
   Brand,
@@ -510,23 +511,14 @@ export default function ChatInterface() {
     }
   };
 
+  // The member's real local time, from their country and state/province
+  // (e.g. "11:59:03 CST" for Texas), never the operator's own clock.
   const updateUserLocalTime = () => {
-    const userCountry = chatData?.userProfile?.country;
-    if (userCountry) {
-      try {
-        const time = new Date().toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false,
-        });
-        setUserLocalTime(time);
-      } catch (err) {
-        setUserLocalTime(new Date().toLocaleTimeString());
-      }
-    } else {
-      setUserLocalTime(new Date().toLocaleTimeString());
-    }
+    const timeZone = getMemberTimeZone(
+      chatData?.userProfile?.country,
+      chatData?.userProfile?.state,
+    );
+    setUserLocalTime(formatMemberTime(timeZone) || "Time unknown");
   };
 
   const formatTime = (seconds) => {
