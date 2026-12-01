@@ -185,6 +185,10 @@ export default function ChatInterface() {
   const [fictionalLogbook, setFictionalLogbook] = useState({});
   const [showUserNoteModal, setShowUserNoteModal] = useState(false);
   const [showFictionalNoteModal, setShowFictionalNoteModal] = useState(false);
+  // Report member (goes to managers' Security Alerts)
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [reportStatus, setReportStatus] = useState(null); // null | "sending" | "sent" | error text
   const [noteCategory, setNoteCategory] = useState("");
   const [noteValue, setNoteValue] = useState("");
   const [activeImage, setActiveImage] = useState(null);
@@ -667,6 +671,42 @@ export default function ChatInterface() {
     } else {
       setSelectedPhotos([photo]); // Select only this photo (replace any existing)
     }
+  };
+
+  // Report the member to managers (shows in Security Alerts)
+  const handleReportUser = async () => {
+    const reason = reportReason.trim();
+    if (reason.length < 5 || reportStatus === "sending") return;
+
+    setReportStatus("sending");
+    try {
+      const res = await apiFetch(`${API_BASE}/operator/report-user`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversation_id: chatData.conversationId,
+          reason,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setReportStatus(data.error || "Could not send the report.");
+        return;
+      }
+
+      setReportStatus("sent");
+      setReportReason("");
+    } catch (err) {
+      console.error("Report user error:", err);
+      setReportStatus("Could not send the report. Check your connection.");
+    }
+  };
+
+  const closeReportModal = () => {
+    setShowReportModal(false);
+    setReportReason("");
+    setReportStatus(null);
   };
 
   const handleSaveUserNote = async () => {
@@ -1177,6 +1217,7 @@ export default function ChatInterface() {
                 action={
                   <button
                     type="button"
+                    onClick={() => setShowReportModal(true)}
                     className="text-[11px] font-medium text-red-600 hover:text-red-700 px-2 py-0.5 rounded border border-red-200 hover:bg-red-50"
                   >
                     Report
@@ -1863,6 +1904,98 @@ export default function ChatInterface() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Report member modal ---------- */}
+      {showReportModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="report-modal-title"
+            className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl animate-slide-up"
+          >
+            <p className="text-[11px] uppercase tracking-[0.15em] text-red-600 font-semibold">
+              Report member
+            </p>
+            <h3
+              id="report-modal-title"
+              className="text-lg font-semibold text-gray-900 mb-1"
+            >
+              Report {user?.display_name || "this member"}
+            </h3>
+            <p className="text-sm text-gray-500 mb-4">
+              Managers will review it on the Security Alerts page.
+            </p>
+
+            {reportStatus === "sent" ? (
+              <div className="space-y-4">
+                <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+                  <Icon name="check" className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>Report sent. Thank you.</span>
+                </div>
+                <button
+                  onClick={closeReportModal}
+                  className="w-full h-11 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Close
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <label className="block">
+                  <span className="text-xs font-medium text-gray-600">
+                    What happened?
+                  </span>
+                  <textarea
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    placeholder="e.g. abusive messages, asking for contact details, underage..."
+                    maxLength={1000}
+                    className="mt-1 w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-red-300 focus:ring-4 focus:ring-red-100 resize-none"
+                    rows={4}
+                  />
+                </label>
+
+                {reportStatus && reportStatus !== "sending" && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+                  >
+                    <Icon name="alert" className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>{reportStatus}</span>
+                  </div>
+                )}
+
+                <div className="flex gap-3 pt-1">
+                  <button
+                    onClick={closeReportModal}
+                    className="flex-1 h-11 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleReportUser}
+                    disabled={
+                      reportReason.trim().length < 5 ||
+                      reportStatus === "sending"
+                    }
+                    className="flex-1 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {reportStatus === "sending" ? (
+                      <>
+                        <Spinner className="h-4 w-4" />
+                        Sending...
+                      </>
+                    ) : (
+                      "Send report"
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
