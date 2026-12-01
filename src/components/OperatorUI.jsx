@@ -84,7 +84,8 @@ export function FullPageSpinner({ label }) {
   );
 }
 
-export function Brand({ compact = false }) {
+// `onLight` switches to dark text for light backgrounds (e.g. the login page)
+export function Brand({ compact = false, onLight = false }) {
   return (
     <div className="flex items-center gap-2 min-w-0">
       <div
@@ -93,15 +94,23 @@ export function Brand({ compact = false }) {
           backgroundImage: "linear-gradient(135deg, #7d3f61, #d4a574)",
         }}
       >
-        S
+        O
       </div>
       {!compact && (
         <div className="leading-tight min-w-0">
-          <p className="font-serif text-white text-base font-semibold truncate">
-            StripPals
+          <p
+            className={`font-serif text-base font-semibold truncate ${
+              onLight ? "text-gray-900" : "text-white"
+            }`}
+          >
+            Operator Portal
           </p>
-          <p className="text-[10px] uppercase tracking-[0.2em] text-[#f2d0a9] font-semibold">
-            Operator
+          <p
+            className={`text-[10px] uppercase tracking-[0.2em] font-semibold ${
+              onLight ? "text-[#8b4b6b]" : "text-[#f2d0a9]"
+            }`}
+          >
+            Workspace
           </p>
         </div>
       )}

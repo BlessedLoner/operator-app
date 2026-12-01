@@ -44,25 +44,19 @@ export default function Login() {
     "w-full h-12 pl-11 pr-4 rounded-xl bg-gray-50 border border-gray-200 text-gray-900 placeholder-gray-400 outline-none focus:bg-white focus:border-primary/40 focus:ring-4 focus:ring-primary/10 transition";
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center p-4"
-      style={{
-        background:
-          "radial-gradient(circle at 85% 15%, rgba(247, 209, 170, 0.22), transparent 45%), linear-gradient(135deg, #20070d 0%, #4a1c25 55%, #683039 100%)",
-      }}
-    >
+    <div className="min-h-screen flex items-center justify-center p-4 bg-[#f7f3f5]">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-6">
-          <Brand />
-          <h1 className="mt-5 text-2xl font-semibold text-white">
+          <Brand onLight />
+          <h1 className="mt-5 text-2xl font-semibold text-gray-900">
             Operator sign in
           </h1>
-          <p className="text-sm text-white/60 mt-1">
+          <p className="text-sm text-gray-500 mt-1">
             Use the username and password from your manager.
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.35)] p-6 sm:p-7">
+        <div className="bg-white rounded-2xl border border-gray-200/70 shadow-[0_12px_40px_rgba(80,30,55,0.08)] p-6 sm:p-7">
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label
@@ -142,7 +136,7 @@ export default function Login() {
           </form>
         </div>
 
-        <p className="mt-5 text-center text-xs text-white/45">
+        <p className="mt-5 text-center text-xs text-gray-400">
           Secure operator access only
         </p>
       </div>

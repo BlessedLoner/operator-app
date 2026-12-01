@@ -3,7 +3,7 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------ */
-/* Theme: StripPals operator tokens (become Tailwind classes such as   */
+/* Theme: operator brand tokens (become Tailwind classes such as   */
 /* bg-primary, text-primary, ring-primary/30, from-secondary/5)        */
 /* ------------------------------------------------------------------ */
 @theme {

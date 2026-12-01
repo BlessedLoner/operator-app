@@ -99,24 +99,28 @@ export default function Dashboard() {
       const operator = JSON.parse(localStorage.getItem("operator"));
 
       const isStopped = operator?.operator_type === "stopped";
-      const endpoint = isStopped
-        ? "stopped/next-conversation"
-        : "operator/assign-next";
 
-      const res = await apiFetch(
-        `https://operator-api-production-de23.up.railway.app/${endpoint}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ operator_id: operator.id }),
-        },
-      );
-      const data = await res.json();
+      // Stopped operators GET their next conversation (the API has no POST
+      // for it); regular operators POST to assign-next. Same as WaitingRoom.
+      const res = isStopped
+        ? await apiFetch(
+            `https://operator-api-production-de23.up.railway.app/stopped/next-conversation?operator_id=${operator.id}`,
+          )
+        : await apiFetch(
+            "https://operator-api-production-de23.up.railway.app/operator/assign-next",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ operator_id: operator.id }),
+            },
+          );
+      const data = await res.json().catch(() => ({}));
 
       // Close modal before navigating
       setShowTermsModal(false);
 
-      if (data.assigned) {
+      // assign-next answers `assigned`, stopped/next-conversation `hasConversation`
+      if (res.ok && (data.assigned || data.hasConversation)) {
         navigate("/chat", {
           state: {
             queueId: data.queueId,
