@@ -186,7 +186,8 @@ export default function ChatInterface() {
   const [showUserNoteModal, setShowUserNoteModal] = useState(false);
   const [showFictionalNoteModal, setShowFictionalNoteModal] = useState(false);
   // Report member (goes to managers' Security Alerts)
-  const [showReportModal, setShowReportModal] = useState(false);
+  // null | { kind: "member" } | { kind: "message", message }
+  const [reportTarget, setReportTarget] = useState(null);
   const [reportReason, setReportReason] = useState("");
   const [reportStatus, setReportStatus] = useState(null); // null | "sending" | "sent" | error text
   const [noteCategory, setNoteCategory] = useState("");
@@ -680,14 +681,19 @@ export default function ChatInterface() {
 
     setReportStatus("sending");
     try {
-      const res = await apiFetch(`${API_BASE}/operator/report-user`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          conversation_id: chatData.conversationId,
-          reason,
-        }),
-      });
+      const isMessage = reportTarget?.kind === "message";
+      const res = await apiFetch(
+        `${API_BASE}/operator/${isMessage ? "report-message" : "report-user"}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            isMessage
+              ? { message_id: reportTarget.message.id, reason }
+              : { conversation_id: chatData.conversationId, reason },
+          ),
+        },
+      );
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
@@ -704,7 +710,7 @@ export default function ChatInterface() {
   };
 
   const closeReportModal = () => {
-    setShowReportModal(false);
+    setReportTarget(null);
     setReportReason("");
     setReportStatus(null);
   };
@@ -1217,7 +1223,7 @@ export default function ChatInterface() {
                 action={
                   <button
                     type="button"
-                    onClick={() => setShowReportModal(true)}
+                    onClick={() => setReportTarget({ kind: "member" })}
                     className="text-[11px] font-medium text-red-600 hover:text-red-700 px-2 py-0.5 rounded border border-red-200 hover:bg-red-50"
                   >
                     Report
@@ -1453,6 +1459,25 @@ export default function ChatInterface() {
                                 : fictional?.display_name || "Profile"}
                             </span>
                             <span>{formatMessageTime(msg.created_at)}</span>
+                            {!isUser &&
+                              msg.operator_id &&
+                              msg.operator_id !== operator.id && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setReportTarget({
+                                      kind: "message",
+                                      message: msg,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-0.5 rounded px-1 text-gray-400 hover:text-red-600 hover:bg-red-50"
+                                  title="Report this message (sent by another operator)"
+                                  aria-label="Report this message"
+                                >
+                                  <Icon name="flag" className="w-3 h-3" />
+                                  <span>Report</span>
+                                </button>
+                              )}
                             {msg.was_masked && isUser && (
                               <span className="text-amber-700">
                                 · masked for privacy
@@ -1909,7 +1934,7 @@ export default function ChatInterface() {
       )}
 
       {/* ---------- Report member modal ---------- */}
-      {showReportModal && (
+      {reportTarget && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div
             role="dialog"
@@ -1918,17 +1943,27 @@ export default function ChatInterface() {
             className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl animate-slide-up"
           >
             <p className="text-[11px] uppercase tracking-[0.15em] text-red-600 font-semibold">
-              Report member
+              {reportTarget.kind === "message"
+                ? "Report operator message"
+                : "Report member"}
             </p>
             <h3
               id="report-modal-title"
               className="text-lg font-semibold text-gray-900 mb-1"
             >
-              Report {user?.display_name || "this member"}
+              {reportTarget.kind === "message"
+                ? "Report this message"
+                : `Report ${user?.display_name || "this member"}`}
             </h3>
             <p className="text-sm text-gray-500 mb-4">
               Managers will review it on the Security Alerts page.
             </p>
+            {reportTarget.kind === "message" && (
+              <div className="mb-4 rounded-xl bg-gray-50 border border-gray-200 px-3 py-2 text-sm text-gray-700 break-words max-h-28 overflow-y-auto">
+                {reportTarget.message.content ||
+                  (reportTarget.message.image_url ? "[Photo]" : "")}
+              </div>
+            )}
 
             {reportStatus === "sent" ? (
               <div className="space-y-4">
@@ -1952,7 +1987,11 @@ export default function ChatInterface() {
                   <textarea
                     value={reportReason}
                     onChange={(e) => setReportReason(e.target.value)}
-                    placeholder="e.g. abusive messages, asking for contact details, underage..."
+                    placeholder={
+                      reportTarget.kind === "message"
+                        ? "e.g. shared contact details, rude to the member, broke the rules..."
+                        : "e.g. abusive messages, asking for contact details, underage..."
+                    }
                     maxLength={1000}
                     className="mt-1 w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:bg-white focus:border-red-300 focus:ring-4 focus:ring-red-100 resize-none"
                     rows={4}
