@@ -1436,12 +1436,14 @@ export default function ChatInterface() {
                               <button
                                 type="button"
                                 onClick={() => setActiveImage(msg.image_url)}
-                                className="block"
+                                className="block w-full"
                                 aria-label="Enlarge image"
                               >
+                                {/* Fill the bubble's full width so no
+                                    bubble colour shows beside the photo */}
                                 <img
                                   src={msg.image_url}
-                                  className="max-h-64 w-auto max-w-full object-cover"
+                                  className="block w-full max-h-80 object-cover"
                                   alt="attachment"
                                 />
                               </button>
