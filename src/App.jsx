@@ -9,6 +9,7 @@ import Conversation from "./Pages/Conversation";
 import WaitingRoom from "./Pages/WaitingRoom";
 import ChatInterface from "./Pages/ChatInterface";
 import ManualOutreach from "./Pages/ManualOutreach"; // ✅ ADD THIS
+import ProfileStudio from "./Pages/ProfileStudio";
 import { apiFetch, API_BASE } from "./lib/api";
 
 // Wrapper component to route to correct dashboard based on operator type
@@ -64,6 +65,11 @@ function DashboardRouter() {
     return <ManualOutreach />;
   }
 
+  // Profile creators build fictional profiles in the studio
+  if (operatorType === "creator") {
+    return <ProfileStudio verifiedCreator />;
+  }
+
   // if (operatorType === "stopped") {
   //   return <StoppedDashboard />;
   // }
@@ -102,6 +108,9 @@ export default function App() {
 
         {/* ✅ Manual Outreach - Direct access (for outreach operators) */}
         <Route path="/manual-outreach" element={<ManualOutreach />} />
+
+        {/* Profile Studio (creator operators) */}
+        <Route path="/studio" element={<ProfileStudio />} />
 
         {/* Waiting Room and Chat */}
         <Route path="/waiting-room" element={<WaitingRoom />} />
