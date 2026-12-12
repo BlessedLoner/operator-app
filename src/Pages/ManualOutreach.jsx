@@ -394,6 +394,62 @@ export default function ManualOutreach() {
     }
   };
 
+  // ---- Like: the chosen profile likes the chosen member ----
+  const [likeState, setLikeState] = useState("idle"); // idle|checking|liked|saving
+
+  useEffect(() => {
+    if (!selectedUser?.id || !selectedFictional?.id) {
+      setLikeState("idle");
+      return;
+    }
+    let cancelled = false;
+    setLikeState("checking");
+    apiFetch(
+      `${API_BASE}/operator/like-status?user_id=${encodeURIComponent(
+        selectedUser.id,
+      )}&fictional_profile_id=${encodeURIComponent(selectedFictional.id)}`,
+    )
+      .then((res) => (res.ok ? res.json() : { liked: false }))
+      .then((data) => !cancelled && setLikeState(data.liked ? "liked" : "idle"))
+      .catch(() => !cancelled && setLikeState("idle"));
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedUser?.id, selectedFictional?.id]);
+
+  const handleLikeMember = async () => {
+    if (!selectedUser || !selectedFictional || likeState !== "idle") return;
+    setLikeState("saving");
+    try {
+      const res = await apiFetch(`${API_BASE}/operator/like-user`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: selectedUser.id,
+          fictional_profile_id: selectedFictional.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok || data.already) {
+        setLikeState("liked");
+        showToast(
+          data.already
+            ? data.error
+            : data.emailed
+              ? `${selectedFictional.display_name} liked ${selectedUser.display_name} (email sent)`
+              : `${selectedFictional.display_name} liked ${selectedUser.display_name}`,
+          "success",
+        );
+      } else {
+        setLikeState("idle");
+        showToast(data.error || "Could not like this member", "error");
+      }
+    } catch {
+      setLikeState("idle");
+      showToast("Could not like this member", "error");
+    }
+  };
+
   // Send manual flirt
   const handleSendFlirt = async () => {
     if (!selectedUser || !selectedFictional) {
@@ -401,12 +457,14 @@ export default function ManualOutreach() {
       return;
     }
 
-    if (!message.trim() && !selectedPhoto) {
-      showToast("Please write a message or select a photo", "error");
+    // A first message is always needed: photos attach to the conversation
+    // that the message starts
+    if (!message.trim()) {
+      showToast("Please write a message first", "error");
       return;
     }
 
-    if (message.trim() && message.length < 20) {
+    if (message.trim().length < 20) {
       showToast("Message must be at least 20 characters", "error");
       return;
     }
@@ -456,7 +514,8 @@ export default function ManualOutreach() {
       }
 
       // Send selected photo AFTER the message (only one photo)
-      if (selectedPhoto) {
+      let photoFailed = false;
+      if (selectedPhoto && conversationId) {
         const photoRes = await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/send-photo",
           {
@@ -475,12 +534,18 @@ export default function ManualOutreach() {
 
         if (!photoRes.ok) {
           console.error("Failed to send photo:", selectedPhoto.id);
+          photoFailed = true;
         }
       }
 
       // Close modal and show success
       setShowConfirmModal(false);
-      showToast("Flirt message sent", "success");
+      showToast(
+        photoFailed
+          ? "Message sent, but the photo could not be sent"
+          : "Flirt message sent",
+        photoFailed ? "error" : "success",
+      );
 
       // Reset form
       setMessage("");
@@ -536,11 +601,11 @@ export default function ManualOutreach() {
       ].filter(Boolean)
     : [];
 
-  const messageTooShort = message.trim() && message.length < 20;
+  const messageTooShort = message.trim() && message.trim().length < 20;
   const sendDisabled =
     !selectedUser ||
     !selectedFictional ||
-    (!message.trim() && !selectedPhoto) ||
+    !message.trim() ||
     messageTooShort ||
     sending;
 
@@ -964,7 +1029,7 @@ export default function ManualOutreach() {
               <StepHeader
                 step={3}
                 title="Write message"
-                hint="Between 20 and 500 characters, or send a photo only."
+                hint="Between 20 and 500 characters. A photo is sent after the message."
               />
 
               {/* Messaging as */}
@@ -994,8 +1059,34 @@ export default function ManualOutreach() {
                       </p>
                     )}
                   </div>
-                  <div className="hidden sm:flex flex-col items-end gap-1 shrink-0">
-                    <MatchBadge level={selectedFictional.match_level} />
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleLikeMember}
+                      disabled={!selectedUser || likeState !== "idle"}
+                      title={
+                        selectedUser
+                          ? `Like ${selectedUser.display_name} as ${selectedFictional.display_name}`
+                          : "Choose a member first"
+                      }
+                      className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-semibold border transition ${
+                        likeState === "liked"
+                          ? "bg-primary text-white border-primary"
+                          : "bg-white text-primary border-primary/30 hover:bg-primary-50 disabled:opacity-50"
+                      }`}
+                    >
+                      <Icon name="heart" className="w-3.5 h-3.5" />
+                      {likeState === "liked"
+                        ? "Liked"
+                        : likeState === "saving"
+                          ? "Liking..."
+                          : likeState === "checking"
+                            ? "Checking..."
+                            : "Like member"}
+                    </button>
+                    <span className="hidden sm:inline-flex">
+                      <MatchBadge level={selectedFictional.match_level} />
+                    </span>
                     {selectedFictional.already_chatting && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 border border-gray-200 px-2 py-0.5 text-[10px] font-medium text-gray-500">
                         Already chatting
@@ -1186,9 +1277,9 @@ export default function ManualOutreach() {
                   Please select a fictional profile
                 </p>
               )}
-              {selectedFictional && !message.trim() && !selectedPhoto && (
+              {selectedFictional && !message.trim() && (
                 <p className="mt-2 text-xs text-gray-500 text-center">
-                  Write a message or select a photo to continue
+                  Write a message to continue
                 </p>
               )}
             </section>
