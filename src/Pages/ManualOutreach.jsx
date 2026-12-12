@@ -3,6 +3,105 @@ import { useEffect, useState, useRef } from "react";
 import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
+import {
+  AppHeader,
+  FullPageSpinner,
+  Icon,
+  Spinner,
+} from "../components/OperatorUI";
+
+// How close a suggested profile is to the member (from the API's match_level)
+const MATCH_LEVELS = {
+  city: {
+    label: "Same city",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  state: {
+    label: "Same state",
+    className: "bg-primary-50 text-primary-700 border-primary-200",
+  },
+  nearby: {
+    label: "Nearby state",
+    className: "bg-secondary-50 text-secondary-700 border-secondary-200",
+  },
+  country: {
+    label: "Same country",
+    className: "bg-gray-50 text-gray-600 border-gray-200",
+  },
+};
+
+const CARD =
+  "rounded-2xl bg-white border border-gray-200/80 shadow-[0_8px_30px_rgba(50,20,35,0.05)]";
+
+function MatchBadge({ level }) {
+  const match = MATCH_LEVELS[level];
+  if (!match) return null;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap ${match.className}`}
+    >
+      <Icon name="pin" className="w-3 h-3" />
+      {match.label}
+    </span>
+  );
+}
+
+// Photo with a letter fallback when there is no image or it fails to load
+function ProfilePhoto({ src, name, className = "w-10 h-10 rounded-full" }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+  if (!src || failedSrc === src) {
+    return (
+      <div
+        className={`${className} bg-primary-100 text-primary font-semibold flex items-center justify-center shrink-0`}
+      >
+        {(name || "?").charAt(0).toUpperCase()}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={name || ""}
+      className={`${className} object-cover shrink-0`}
+      onError={() => setFailedSrc(src)}
+    />
+  );
+}
+
+function StepHeader({ step, title, hint, done, children }) {
+  return (
+    <div className="flex items-start justify-between gap-3 mb-4">
+      <div className="flex items-start gap-3 min-w-0">
+        <div
+          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${
+            done ? "bg-primary text-white" : "bg-primary-50 text-primary"
+          }`}
+        >
+          {done ? <Icon name="check" className="w-4 h-4" /> : step}
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+          {hint && <p className="text-xs text-gray-500 mt-0.5">{hint}</p>}
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function formatLocation(...parts) {
+  const filled = parts.filter(Boolean);
+  return filled.length > 0 ? filled.join(", ") : "Unknown";
+}
+
+function formatSentAt(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return { day: "-", time: "" };
+  return {
+    day: date.toLocaleDateString(),
+    time: date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+  };
+}
 
 export default function ManualOutreach() {
   const navigate = useNavigate();
@@ -24,9 +123,9 @@ export default function ManualOutreach() {
   const [searchingFictional, setSearchingFictional] = useState(false);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
 
-  // ✅ Private photos states
+  // Private photos states
   const [privatePhotos, setPrivatePhotos] = useState([]);
-  const [selectedPhoto, setSelectedPhoto] = useState(null); // ✅ Only one photo
+  const [selectedPhoto, setSelectedPhoto] = useState(null); // Only one photo
   const [loadingPhotos, setLoadingPhotos] = useState(false);
   const [showPhotoPicker, setShowPhotoPicker] = useState(false);
 
@@ -71,7 +170,7 @@ export default function ManualOutreach() {
     fetchOutreachHistory(operatorObj.id);
   }, [navigate]);
 
-  // ✅ Fetch private photos when fictional profile is selected
+  // Fetch private photos when fictional profile is selected
   useEffect(() => {
     if (selectedFictional?.id) {
       fetchPrivatePhotos(selectedFictional.id);
@@ -95,7 +194,7 @@ export default function ManualOutreach() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // ✅ Handle logout
+  // Handle logout
   const handleLogout = async () => {
     try {
       // Clear local storage
@@ -114,7 +213,7 @@ export default function ManualOutreach() {
     }
   };
 
-  // ✅ Fetch private photos for fictional profile
+  // Fetch private photos for fictional profile
   const fetchPrivatePhotos = async (fictionalId) => {
     if (!fictionalId) {
       setPrivatePhotos([]);
@@ -130,16 +229,18 @@ export default function ManualOutreach() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load photos");
       setPrivatePhotos(data || []);
-      setSelectedPhoto(null); // ✅ Reset selected photo when profile changes
+      setSelectedPhoto(null); // Reset selected photo when profile changes
       setShowPhotoPicker(false);
     } catch (err) {
       console.error("Error fetching private photos:", err);
+      // Don't leave the previous profile's photos selectable
+      setPrivatePhotos([]);
     } finally {
       setLoadingPhotos(false);
     }
   };
 
-  // ✅ Select/deselect photo (only one at a time)
+  // Select/deselect photo (only one at a time)
   const handleSelectPhoto = (photo) => {
     if (selectedPhoto?.id === photo.id) {
       // Deselect
@@ -213,10 +314,18 @@ export default function ManualOutreach() {
       setSuggestedCriteria(data.matched_criteria || null);
 
       if (data.suggested_profiles && data.suggested_profiles.length > 0) {
-        setSelectedFictional(data.suggested_profiles[0]);
+        // Prefer the best-matching profile that isn't already chatting
+        // with this member; fall back to the first one.
+        const firstFree = data.suggested_profiles.find(
+          (p) => p && p.already_chatting !== true,
+        );
+        setSelectedFictional(firstFree || data.suggested_profiles[0]);
       }
     } catch (err) {
       console.error("Error fetching suggestions:", err);
+      // Don't keep showing the previous member's suggestions
+      setSuggestedProfiles([]);
+      setSuggestedCriteria(null);
       showToast("Failed to load suggested profiles", "error");
     } finally {
       setLoadingProfiles(false);
@@ -224,13 +333,13 @@ export default function ManualOutreach() {
   };
 
   // Search fictional profiles
-  const searchFictionalProfiles = async () => {
-    if (!fictionalSearchQuery || fictionalSearchQuery.length < 2) return;
+  const searchFictionalProfiles = async (query = fictionalSearchQuery) => {
+    if (!query || query.length < 2) return;
 
     setSearchingFictional(true);
     try {
       const res = await apiFetch(
-        `https://operator-api-production-de23.up.railway.app/operator/search-fictionals?query=${encodeURIComponent(fictionalSearchQuery)}`,
+        `https://operator-api-production-de23.up.railway.app/operator/search-fictionals?query=${encodeURIComponent(query)}`,
         {
           headers: {
             "Content-Type": "application/json",
@@ -255,7 +364,7 @@ export default function ManualOutreach() {
     setSelectedFictional(profile);
     setFictionalSearchResults([]);
     setFictionalSearchQuery("");
-    setSelectedPhoto(null); // ✅ Reset selected photo when switching profiles
+    setSelectedPhoto(null); // Reset selected photo when switching profiles
     setShowPhotoPicker(false);
   };
 
@@ -346,7 +455,7 @@ export default function ManualOutreach() {
         setRemainingDaily(data.remaining_daily || 0);
       }
 
-      // ✅ Send selected photo AFTER the message (only one photo)
+      // Send selected photo AFTER the message (only one photo)
       if (selectedPhoto) {
         const photoRes = await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/send-photo",
@@ -371,7 +480,7 @@ export default function ManualOutreach() {
 
       // Close modal and show success
       setShowConfirmModal(false);
-      showToast(`✅ Flirt message sent successfully!`, "success");
+      showToast("Flirt message sent", "success");
 
       // Reset form
       setMessage("");
@@ -395,812 +504,905 @@ export default function ManualOutreach() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  // Format user interests for display
-  const formatInterests = (interests) => {
-    if (!interests || interests.length === 0) return "No interests listed";
-    return interests.slice(0, 5).join(" • ");
+  const clearSelectedUser = () => {
+    setSelectedUser(null);
+    setSuggestedProfiles([]);
+    setSelectedFictional(null);
+    setSelectedPhoto(null);
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
-      </div>
-    );
+    return <FullPageSpinner label="Loading..." />;
   }
 
+  const interests = Array.isArray(selectedUser?.interests)
+    ? selectedUser.interests.slice(0, 5)
+    : [];
+  const relationshipGoals = Array.isArray(selectedUser?.relationship_goals)
+    ? selectedUser.relationship_goals
+    : [];
+
+  const criteriaParts = suggestedCriteria
+    ? [
+        suggestedCriteria.state &&
+          suggestedCriteria.state !== "any" &&
+          suggestedCriteria.state,
+        suggestedCriteria.city &&
+          suggestedCriteria.city !== "any" &&
+          suggestedCriteria.city,
+        suggestedCriteria.age_range &&
+          suggestedCriteria.age_range !== "any" &&
+          `Age ${suggestedCriteria.age_range}`,
+      ].filter(Boolean)
+    : [];
+
+  const messageTooShort = message.trim() && message.length < 20;
+  const sendDisabled =
+    !selectedUser ||
+    !selectedFictional ||
+    (!message.trim() && !selectedPhoto) ||
+    messageTooShort ||
+    sending;
+
+  const inputClass =
+    "w-full h-11 pl-10 pr-10 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition";
+
   return (
-    <div className="min-h-screen bg-gray-100">
-      {/* Header */}
-      <div className="bg-blue-500 shadow-sm sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-                <span>🎯</span> Manual Outreach
-              </h1>
-              <p className="text-white/80 text-sm">
-                Proactively start conversations with users
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-white/80 text-sm">
-                {operator?.username}
-              </span>
-              <button
-                onClick={handleLogout}
-                className="px-4 py-2 text-sm bg-red-500 text-white rounded-lg hover:bg-red-600 transition"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen bg-[#f7f3f5] overflow-x-hidden">
+      <AppHeader operator={operator} onLogout={handleLogout}>
+        <span className="hidden md:inline-flex items-center gap-2 rounded-full bg-white/5 border border-white/15 px-3 py-1 text-xs font-semibold text-white/85">
+          <Icon name="send" className="w-3.5 h-3.5 text-[#f2d0a9]" />
+          Manual outreach
+        </span>
+      </AppHeader>
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 animate-slide-up">
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 animate-slide-up px-4 w-full max-w-md">
           <div
-            className={`px-6 py-3 rounded-xl shadow-lg border ${
+            className={`px-4 py-3 rounded-xl shadow-lg border flex items-center gap-2 text-sm font-medium ${
               toast.type === "error"
-                ? "bg-red-500 border-red-400 text-white"
+                ? "bg-red-50 border-red-200 text-red-700"
                 : toast.type === "success"
-                  ? "bg-green-500 border-green-400 text-white"
-                  : "bg-primary border-white/20 text-white"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                  : "bg-white border-gray-200 text-gray-800"
             }`}
           >
-            <p className="text-sm font-medium">{toast.message}</p>
+            <Icon
+              name={
+                toast.type === "error"
+                  ? "alert"
+                  : toast.type === "success"
+                    ? "check"
+                    : "chat"
+              }
+              className="w-4 h-4 shrink-0"
+            />
+            <p>{toast.message}</p>
           </div>
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto p-6">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column - User Search & Info */}
-          <div className="lg:col-span-1 space-y-6">
-            {/* Search User */}
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <span>🔎</span> Find User
-              </h3>
-              <div className="relative">
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Search by Display Name..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent"
-                />
-                {searching && (
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-primary border-t-transparent"></div>
-                  </div>
-                )}
-              </div>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {/* Page intro */}
+        <section
+          className={`${CARD} p-5 sm:p-6 flex flex-col md:flex-row md:items-center gap-4`}
+        >
+          <div className="flex items-center gap-4 flex-1 min-w-0">
+            <div className="w-12 h-12 rounded-xl bg-primary-50 text-primary flex items-center justify-center shrink-0">
+              <Icon name="send" className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-semibold">
+                Manual outreach
+              </p>
+              <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">
+                Start a conversation with a member
+              </h1>
+              <p className="text-sm text-gray-500">
+                Find a member, choose a profile to write as, then send a first
+                message.
+              </p>
+            </div>
+          </div>
+          <div className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3 shrink-0">
+            <p className="text-xs font-medium text-gray-500">Remaining today</p>
+            <p className="text-2xl font-bold text-gray-900 tabular-nums">
+              {remainingDaily}
+              <span className="text-sm font-medium text-gray-400"> / 100</span>
+            </p>
+          </div>
+        </section>
 
-              {/* Search Results */}
-              {searchResults.length > 0 && (
-                <div className="mt-3 max-h-60 overflow-y-auto space-y-2">
-                  {searchResults.map((user) => (
-                    <button
-                      key={user.id}
-                      onClick={() => handleSelectUser(user)}
-                      className="w-full text-left p-3 rounded-xl hover:bg-gray-50 border border-gray-100 transition flex items-center justify-between"
-                    >
-                      <div>
-                        <p className="font-medium text-gray-800">
-                          {user.display_name}
-                        </p>
-                        <p className="text-xs text-gray-500">{user.email}</p>
-                        <div className="flex gap-2 mt-1 text-xs text-gray-400">
-                          <span>{user.age || "?"} years</span>
-                          <span>•</span>
-                          <span>
-                            {user.city || "N/A"}, {user.country || "N/A"}
-                          </span>
-                        </div>
-                      </div>
-                      <svg
-                        className="w-5 h-5 text-primary"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                          d="M9 5l7 7-7 7"
-                        />
-                      </svg>
-                    </button>
-                  ))}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Step 1 - Find member */}
+          <section className={`${CARD} p-5 sm:p-6 lg:col-span-4 min-w-0`}>
+            <StepHeader
+              step={1}
+              title="Find member"
+              hint="Search by display name"
+              done={!!selectedUser}
+            />
+
+            <div className="relative">
+              <Icon
+                name="search"
+                className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search by display name..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={inputClass}
+              />
+              {searching && (
+                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-primary">
+                  <Spinner className="w-4 h-4" />
                 </div>
               )}
-
-              {searchQuery.length >= 2 &&
-                searchResults.length === 0 &&
-                !searching && (
-                  <p className="mt-3 text-sm text-gray-500 text-center">
-                    No users found
-                  </p>
-                )}
             </div>
 
-            {/* Selected User Info */}
-            {selectedUser && (
-              <div className="bg-white rounded-2xl shadow-lg p-6 border-l-4 border-primary">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <h3 className="text-lg font-bold text-gray-800">
+            {/* Search Results */}
+            {searchResults.length > 0 && (
+              <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-gray-100 divide-y divide-gray-100">
+                {searchResults.map((user) => (
+                  <button
+                    key={user.id}
+                    type="button"
+                    onClick={() => handleSelectUser(user)}
+                    className="w-full text-left px-3 py-2.5 hover:bg-primary-50/60 transition flex items-center gap-3"
+                  >
+                    <ProfilePhoto
+                      src={user.image_url}
+                      name={user.display_name}
+                      className="w-9 h-9 rounded-full text-sm"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-gray-900 truncate">
+                        {user.display_name}
+                      </p>
+                      <p className="text-xs text-gray-500 truncate">
+                        {user.email}
+                      </p>
+                      <p className="text-xs text-gray-400 truncate">
+                        {user.age || "?"} years ·{" "}
+                        {formatLocation(user.city, user.country)}
+                      </p>
+                    </div>
+                    <Icon
+                      name="chevronRight"
+                      className="w-4 h-4 text-gray-400 shrink-0"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {searchQuery.length >= 2 &&
+              searchResults.length === 0 &&
+              !searching && (
+                <p className="mt-3 text-sm text-gray-500 text-center">
+                  No members found
+                </p>
+              )}
+
+            {/* Selected member */}
+            {selectedUser ? (
+              <div className="mt-4 rounded-xl border border-primary/20 bg-primary-50/50 p-4">
+                <div className="flex items-start gap-3">
+                  <ProfilePhoto
+                    src={selectedUser.image_url}
+                    name={selectedUser.display_name}
+                    className="w-11 h-11 rounded-full"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-gray-900 truncate">
                       {selectedUser.display_name}
-                    </h3>
-                    <p className="text-sm text-gray-500">
+                    </p>
+                    <p className="text-xs text-gray-500 truncate">
                       {selectedUser.email}
                     </p>
                   </div>
-                  <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded-full">
-                    Selected
-                  </span>
+                  <button
+                    type="button"
+                    onClick={clearSelectedUser}
+                    title="Clear selection"
+                    className="w-7 h-7 rounded-lg text-gray-400 hover:text-red-600 hover:bg-white flex items-center justify-center transition shrink-0"
+                  >
+                    <Icon name="x" className="w-4 h-4" />
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-sm">
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <p className="text-gray-500">Age</p>
-                    <p className="font-medium">{selectedUser.age || "N/A"}</p>
+                    <dt className="text-xs text-gray-500">Age</dt>
+                    <dd className="font-medium text-gray-900">
+                      {selectedUser.age || "Unknown"}
+                    </dd>
                   </div>
                   <div>
-                    <p className="text-gray-500">Gender</p>
-                    <p className="font-medium capitalize">
-                      {selectedUser.gender || "N/A"}
-                    </p>
+                    <dt className="text-xs text-gray-500">Gender</dt>
+                    <dd className="font-medium text-gray-900 capitalize">
+                      {selectedUser.gender || "Unknown"}
+                    </dd>
                   </div>
                   <div className="col-span-2">
-                    <p className="text-gray-500">Location</p>
-                    <p className="font-medium">
-                      {selectedUser.city || "N/A"},{" "}
-                      {selectedUser.state || "N/A"},{" "}
-                      {selectedUser.country || "N/A"}
-                    </p>
+                    <dt className="text-xs text-gray-500">Location</dt>
+                    <dd className="font-medium text-gray-900 flex items-start gap-1.5">
+                      <Icon
+                        name="pin"
+                        className="w-4 h-4 text-primary mt-0.5 shrink-0"
+                      />
+                      <span className="min-w-0 break-words">
+                        {formatLocation(
+                          selectedUser.city,
+                          selectedUser.state,
+                          selectedUser.country,
+                        )}
+                      </span>
+                    </dd>
                   </div>
                   <div className="col-span-2">
-                    <p className="text-gray-500">Interests</p>
-                    <p className="font-medium text-sm">
-                      {formatInterests(selectedUser.interests)}
-                    </p>
+                    <dt className="text-xs text-gray-500 mb-1">Interests</dt>
+                    <dd>
+                      {interests.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {interests.map((interest) => (
+                            <span
+                              key={interest}
+                              className="rounded-full bg-white border border-gray-200 px-2 py-0.5 text-xs text-gray-700"
+                            >
+                              {interest}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-gray-400">
+                          No interests listed
+                        </span>
+                      )}
+                    </dd>
                   </div>
-                  {selectedUser.relationship_goals &&
-                    selectedUser.relationship_goals.length > 0 && (
-                      <div className="col-span-2">
-                        <p className="text-gray-500">Looking for</p>
-                        <p className="font-medium text-sm">
-                          {selectedUser.relationship_goals.join(", ")}
-                        </p>
-                      </div>
-                    )}
-                </div>
-
-                <button
-                  onClick={() => {
-                    setSelectedUser(null);
-                    setSuggestedProfiles([]);
-                    setSelectedFictional(null);
-                    setSelectedPhoto(null);
-                  }}
-                  className="mt-3 text-xs text-gray-400 hover:text-red-500 transition"
-                >
-                  Clear selection
-                </button>
+                  {relationshipGoals.length > 0 && (
+                    <div className="col-span-2">
+                      <dt className="text-xs text-gray-500">Looking for</dt>
+                      <dd className="font-medium text-gray-900">
+                        {relationshipGoals.join(", ")}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
               </div>
+            ) : (
+              searchQuery.length < 2 && (
+                <div className="mt-4 rounded-xl border border-dashed border-gray-200 py-8 px-4 flex flex-col items-center text-center text-gray-500">
+                  <Icon name="user" className="w-8 h-8 text-gray-300 mb-2" />
+                  <p className="text-sm">
+                    Type at least 2 letters to find a member.
+                  </p>
+                </div>
+              )
             )}
-          </div>
+          </section>
 
-          {/* Middle Column - Fictional Profile Selection & Message */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Fictional Profile Selection */}
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <span>🎭</span> Select Fictional Profile
-              </h3>
+          <div className="lg:col-span-8 space-y-6 min-w-0">
+            {/* Step 2 - Choose profile */}
+            <section className={`${CARD} p-5 sm:p-6`}>
+              <StepHeader
+                step={2}
+                title="Choose profile"
+                hint="The profile you will write as. Best matches come first."
+                done={!!selectedFictional}
+              />
 
-              {/* Suggested Profiles */}
-              {selectedUser && (
+              {!selectedUser ? (
+                <div className="rounded-xl border border-dashed border-gray-200 py-8 px-4 flex flex-col items-center text-center text-gray-500">
+                  <Icon name="inbox" className="w-8 h-8 text-gray-300 mb-2" />
+                  <p className="text-sm">
+                    Select a member first to see suggested profiles.
+                  </p>
+                </div>
+              ) : (
                 <>
                   {loadingProfiles ? (
-                    <div className="flex justify-center py-8">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                    <div className="flex flex-col items-center justify-center gap-2 py-10 text-primary">
+                      <Spinner className="w-7 h-7" />
+                      <p className="text-sm text-gray-500">
+                        Loading suggestions...
+                      </p>
                     </div>
                   ) : suggestedProfiles.length > 0 ? (
                     <div>
-                      {suggestedCriteria && (
-                        <p className="text-xs text-gray-400 mb-2">
-                          Matching:{" "}
-                          {suggestedCriteria.state !== "any" &&
-                            `📍 ${suggestedCriteria.state}`}
-                          {suggestedCriteria.city !== "any" &&
-                            ` • ${suggestedCriteria.city}`}
-                          {suggestedCriteria.age_range !== "any" &&
-                            ` • Age ${suggestedCriteria.age_range}`}
+                      {criteriaParts.length > 0 && (
+                        <p className="text-xs text-gray-500 mb-3 flex items-center gap-1.5">
+                          <Icon
+                            name="pin"
+                            className="w-3.5 h-3.5 text-gray-400"
+                          />
+                          Matching on: {criteriaParts.join(" · ")}
                         </p>
                       )}
-                      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-gray-300">
-                        {suggestedProfiles.map((profile) => (
-                          <button
-                            key={profile.id}
-                            onClick={() => handleSelectFictional(profile)}
-                            className={`flex-shrink-0 p-3 rounded-xl border-2 transition-all ${
-                              selectedFictional?.id === profile.id
-                                ? "border-primary bg-primary/5"
-                                : "border-gray-200 hover:border-gray-300"
-                            }`}
-                          >
-                            <img
-                              src={profile.image_url || "/default-avatar.png"}
-                              alt={profile.display_name}
-                              className="w-16 h-16 rounded-full object-cover mx-auto"
-                              onError={(e) => {
-                                e.target.src = "/default-avatar.png";
-                              }}
-                            />
-                            <p className="text-xs font-medium text-center mt-1 truncate w-16">
-                              {profile.display_name}
-                            </p>
-                            <p className="text-[10px] text-gray-400 text-center">
-                              {profile.age || "?"} • {profile.city || "N/A"}
-                            </p>
-                            {selectedFictional?.id === profile.id && (
-                              <div className="flex justify-center mt-1">
-                                <svg
-                                  className="w-4 h-4 text-primary"
-                                  fill="currentColor"
-                                  viewBox="0 0 20 20"
-                                >
-                                  <path
-                                    fillRule="evenodd"
-                                    d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                                    clipRule="evenodd"
+                      <div className="max-h-[28rem] overflow-y-auto -mx-1 px-1 py-1">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+                          {suggestedProfiles.map((profile) => {
+                            const isSelected =
+                              selectedFictional?.id === profile.id;
+                            return (
+                              <button
+                                key={profile.id}
+                                type="button"
+                                onClick={() => handleSelectFictional(profile)}
+                                aria-pressed={isSelected}
+                                className={`relative text-left rounded-xl border-2 p-2 transition-all min-w-0 ${
+                                  isSelected
+                                    ? "border-primary bg-primary-50 shadow-md"
+                                    : "border-gray-100 bg-white hover:border-primary/30 hover:shadow-sm"
+                                }`}
+                              >
+                                <div className="relative">
+                                  <ProfilePhoto
+                                    src={profile.image_url}
+                                    name={profile.display_name}
+                                    className={`w-full aspect-square rounded-lg text-2xl ${
+                                      profile.already_chatting
+                                        ? "opacity-70"
+                                        : ""
+                                    }`}
                                   />
-                                </svg>
-                              </div>
-                            )}
-                          </button>
-                        ))}
+                                  {isSelected && (
+                                    <span className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shadow">
+                                      <Icon name="check" className="w-3.5 h-3.5" />
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-2 px-0.5">
+                                  <p className="text-sm font-semibold text-gray-900 truncate">
+                                    {profile.display_name}
+                                    {profile.age ? (
+                                      <span className="font-normal text-gray-500">
+                                        , {profile.age}
+                                      </span>
+                                    ) : null}
+                                  </p>
+                                  <p className="text-xs text-gray-500 truncate">
+                                    {formatLocation(profile.city, profile.state)}
+                                  </p>
+                                  <div className="mt-1.5 flex flex-wrap gap-1">
+                                    <MatchBadge level={profile.match_level} />
+                                    {profile.already_chatting && (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 border border-gray-200 px-2 py-0.5 text-[10px] font-medium text-gray-500 whitespace-nowrap">
+                                        <Icon name="chat" className="w-3 h-3" />
+                                        Already chatting
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-gray-500 text-center py-4">
-                      No matching profiles found
+                    <p className="text-sm text-gray-500 text-center py-6">
+                      No matching profiles found. Search by name below.
                     </p>
                   )}
-                </>
-              )}
 
-              {/* Search Fictional Profiles */}
-              {selectedUser && (
-                <div className="mt-4 pt-4 border-t border-gray-100">
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder="Search fictional profile by name..."
-                      value={fictionalSearchQuery}
-                      onChange={(e) => {
-                        setFictionalSearchQuery(e.target.value);
-                        if (e.target.value.length >= 2) {
-                          searchFictionalProfiles();
-                        } else {
-                          setFictionalSearchResults([]);
-                        }
-                      }}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent text-sm"
-                    />
-                    {searchingFictional && (
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                        <div className="animate-spin rounded-full h-4 w-4 border-2 border-primary border-t-transparent"></div>
+                  {/* Search Fictional Profiles */}
+                  <div className="mt-4 pt-4 border-t border-gray-100">
+                    <div className="relative">
+                      <Icon
+                        name="search"
+                        className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Or search a profile by name..."
+                        value={fictionalSearchQuery}
+                        onChange={(e) => {
+                          setFictionalSearchQuery(e.target.value);
+                          if (e.target.value.length >= 2) {
+                            searchFictionalProfiles(e.target.value);
+                          } else {
+                            setFictionalSearchResults([]);
+                          }
+                        }}
+                        className={inputClass}
+                      />
+                      {searchingFictional && (
+                        <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-primary">
+                          <Spinner className="w-4 h-4" />
+                        </div>
+                      )}
+                    </div>
+
+                    {fictionalSearchResults.length > 0 && (
+                      <div className="mt-2 max-h-52 overflow-y-auto rounded-xl border border-gray-100 divide-y divide-gray-100">
+                        {fictionalSearchResults.map((profile) => (
+                          <button
+                            key={profile.id}
+                            type="button"
+                            onClick={() => handleSelectFictional(profile)}
+                            className={`w-full text-left px-3 py-2 hover:bg-primary-50/60 transition flex items-center gap-3 ${
+                              selectedFictional?.id === profile.id
+                                ? "bg-primary-50"
+                                : ""
+                            }`}
+                          >
+                            <ProfilePhoto
+                              src={profile.image_url}
+                              name={profile.display_name}
+                              className="w-8 h-8 rounded-full text-xs"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium text-gray-900 truncate">
+                                {profile.display_name}
+                              </p>
+                              <p className="text-xs text-gray-500 truncate">
+                                {profile.age || "?"} ·{" "}
+                                {formatLocation(profile.city, profile.state)}
+                              </p>
+                            </div>
+                            <Icon
+                              name="chevronRight"
+                              className="w-4 h-4 text-gray-400 shrink-0"
+                            />
+                          </button>
+                        ))}
                       </div>
                     )}
                   </div>
-
-                  {fictionalSearchResults.length > 0 && (
-                    <div className="mt-2 max-h-40 overflow-y-auto space-y-1">
-                      {fictionalSearchResults.map((profile) => (
-                        <button
-                          key={profile.id}
-                          onClick={() => handleSelectFictional(profile)}
-                          className={`w-full text-left p-2 rounded-lg hover:bg-gray-50 transition flex items-center gap-3 ${
-                            selectedFictional?.id === profile.id
-                              ? "bg-primary/5"
-                              : ""
-                          }`}
-                        >
-                          <img
-                            src={profile.image_url || "/default-avatar.png"}
-                            alt={profile.display_name}
-                            className="w-8 h-8 rounded-full object-cover"
-                            onError={(e) => {
-                              e.target.src = "/default-avatar.png";
-                            }}
-                          />
-                          <div>
-                            <p className="text-sm font-medium">
-                              {profile.display_name}
-                            </p>
-                            <p className="text-xs text-gray-400">
-                              {profile.age || "?"} • {profile.city || "N/A"}
-                            </p>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                </>
               )}
+            </section>
 
-              {!selectedUser && (
-                <p className="text-sm text-gray-400 text-center py-4">
-                  Search and select a user first to see suggestions
-                </p>
-              )}
-            </div>
+            {/* Step 3 - Write message */}
+            <section className={`${CARD} p-5 sm:p-6`}>
+              <StepHeader
+                step={3}
+                title="Write message"
+                hint="Between 20 and 500 characters, or send a photo only."
+              />
 
-            {/* Selected Fictional Profile Preview */}
-            {selectedFictional && (
-              <div className="bg-gradient-to-r from-primary/5 to-secondary/5 rounded-2xl p-4 border border-primary/20">
-                <div className="flex items-center gap-4">
-                  <img
-                    src={selectedFictional.image_url || "/default-avatar.png"}
-                    alt={selectedFictional.display_name}
-                    className="w-14 h-14 rounded-full object-cover"
-                    onError={(e) => {
-                      e.target.src = "/default-avatar.png";
-                    }}
+              {/* Messaging as */}
+              {selectedFictional ? (
+                <div className="rounded-xl border border-primary/20 bg-primary-50/50 p-3 sm:p-4 flex items-center gap-3">
+                  <ProfilePhoto
+                    src={selectedFictional.image_url}
+                    name={selectedFictional.display_name}
+                    className="w-12 h-12 rounded-full"
                   />
-                  <div>
-                    <p className="font-semibold text-gray-800">
-                      Messaging as: {selectedFictional.display_name}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {selectedFictional.age || "?"} years •{" "}
-                      {selectedFictional.city || "N/A"},{" "}
-                      {selectedFictional.state || "N/A"}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-gray-500">Messaging as</p>
+                    <p className="text-sm font-semibold text-gray-900 truncate">
+                      {selectedFictional.display_name}
+                      <span className="font-normal text-gray-500">
+                        {" "}
+                        · {selectedFictional.age || "?"} ·{" "}
+                        {formatLocation(
+                          selectedFictional.city,
+                          selectedFictional.state,
+                        )}
+                      </span>
                     </p>
                     {selectedFictional.bio && (
-                      <p className="text-xs text-gray-400 mt-1 line-clamp-1">
+                      <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">
                         {selectedFictional.bio}
                       </p>
                     )}
                   </div>
-                </div>
-              </div>
-            )}
-
-            {/* ✅ Private Photos Section - Single selection only */}
-            {selectedFictional && privatePhotos.length > 0 && (
-              <div className="bg-white rounded-2xl shadow-lg p-6">
-                <button
-                  onClick={() => setShowPhotoPicker(!showPhotoPicker)}
-                  className="flex items-center gap-2 text-primary hover:text-primary/80 text-sm font-medium mb-2 transition"
-                >
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <rect
-                      x="2"
-                      y="4"
-                      width="20"
-                      height="18"
-                      rx="2"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    />
-                    <circle
-                      cx="8.5"
-                      cy="9.5"
-                      r="2.5"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    />
-                    <path
-                      d="M21 15l-5-4-3 3-4-4-5 5"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  {showPhotoPicker
-                    ? "Hide Private Photos"
-                    : "Show Private Photos"}
-                  <span className="text-xs text-gray-400">
-                    ({privatePhotos.length} available)
-                  </span>
-                </button>
-
-                {showPhotoPicker && (
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    {loadingPhotos ? (
-                      <div className="flex justify-center py-4">
-                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-4 gap-2">
-                        {privatePhotos.map((photo) => (
-                          <button
-                            key={photo.id}
-                            onClick={() => handleSelectPhoto(photo)}
-                            className={`relative rounded-lg overflow-hidden aspect-square transition-all ${
-                              selectedPhoto?.id === photo.id
-                                ? "ring-4 ring-primary ring-offset-2"
-                                : "hover:ring-2 hover:ring-primary/30"
-                            }`}
-                          >
-                            <img
-                              src={photo.image_url}
-                              alt=""
-                              className="w-full h-full object-cover"
-                            />
-                            {selectedPhoto?.id === photo.id && (
-                              <div className="absolute top-1 right-1 bg-primary rounded-full p-1">
-                                <svg
-                                  className="w-3 h-3 text-white"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth="2"
-                                    d="M5 13l4 4L19 7"
-                                  />
-                                </svg>
-                              </div>
-                            )}
-                          </button>
-                        ))}
-                      </div>
+                  <div className="hidden sm:flex flex-col items-end gap-1 shrink-0">
+                    <MatchBadge level={selectedFictional.match_level} />
+                    {selectedFictional.already_chatting && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 border border-gray-200 px-2 py-0.5 text-[10px] font-medium text-gray-500">
+                        Already chatting
+                      </span>
                     )}
                   </div>
-                )}
-              </div>
-            )}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-gray-200 p-4 text-sm text-gray-500 text-center">
+                  Choose a profile in step 2 to start writing.
+                </div>
+              )}
 
-            {/* ✅ Selected Photo Preview - Single */}
-            {selectedPhoto && (
-              <div className="bg-white rounded-2xl shadow-lg p-4 border border-primary/20">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-medium text-primary">
-                    Photo to send:
-                  </span>
+              {/* Private photos - single selection only */}
+              {selectedFictional && privatePhotos.length > 0 && (
+                <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50/70 p-3">
                   <button
-                    onClick={() => setSelectedPhoto(null)}
-                    className="text-xs text-gray-400 hover:text-red-500 transition"
+                    type="button"
+                    onClick={() => setShowPhotoPicker(!showPhotoPicker)}
+                    className="w-full flex items-center justify-between gap-2 text-sm font-medium text-gray-700 hover:text-primary transition"
                   >
-                    Remove
+                    <span className="flex items-center gap-2">
+                      <Icon name="photo" className="w-4 h-4 text-primary" />
+                      Attach a private photo
+                      <span className="text-xs font-normal text-gray-400">
+                        ({privatePhotos.length} available)
+                      </span>
+                    </span>
+                    <Icon
+                      name="chevronDown"
+                      className={`w-4 h-4 text-gray-400 transition-transform ${
+                        showPhotoPicker ? "rotate-180" : ""
+                      }`}
+                    />
                   </button>
+
+                  {showPhotoPicker && (
+                    <div className="mt-3">
+                      {loadingPhotos ? (
+                        <div className="flex justify-center py-4 text-primary">
+                          <Spinner className="w-6 h-6" />
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                          {privatePhotos.map((photo) => (
+                            <button
+                              key={photo.id}
+                              type="button"
+                              onClick={() => handleSelectPhoto(photo)}
+                              className={`relative rounded-lg overflow-hidden aspect-square transition-all ${
+                                selectedPhoto?.id === photo.id
+                                  ? "ring-2 ring-primary ring-offset-2"
+                                  : "hover:ring-2 hover:ring-primary/30"
+                              }`}
+                            >
+                              <img
+                                src={photo.image_url}
+                                alt=""
+                                className="w-full h-full object-cover"
+                              />
+                              {selectedPhoto?.id === photo.id && (
+                                <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center">
+                                  <Icon name="check" className="w-3 h-3" />
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Selected photo preview */}
+                  {selectedPhoto && (
+                    <div className="mt-3 flex items-center gap-3 rounded-lg bg-white border border-primary/20 p-2">
+                      <img
+                        src={selectedPhoto.image_url}
+                        className="w-12 h-12 rounded-md object-cover border border-gray-200"
+                        alt=""
+                      />
+                      <p className="text-xs font-medium text-primary flex-1">
+                        Photo will be sent after the message
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPhoto(null)}
+                        className="text-xs text-gray-500 hover:text-red-600 transition px-2 py-1"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div className="flex gap-2">
-                  <img
-                    src={selectedPhoto.image_url}
-                    className="w-16 h-16 rounded-lg object-cover border border-gray-200"
-                    alt=""
-                  />
-                </div>
-              </div>
-            )}
+              )}
 
-            {/* Message Input */}
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <span>💬</span> Write Your Message
-              </h3>
-
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value.slice(0, 500))}
-                placeholder="Craft an engaging first message..."
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent resize-none min-h-[100px]"
-                disabled={!selectedFictional}
-              />
-              <div className="flex justify-between items-center mt-2">
-                <span className="text-xs text-gray-400">
-                  {message.length}/500 characters
-                </span>
-                <span className="text-xs text-gray-400">
-                  Min 20 characters recommended
-                </span>
-              </div>
-
-              {/* Email Checkbox */}
-              <div className="mt-4 flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  id="sendEmail"
-                  checked={sendEmail}
-                  onChange={(e) => setSendEmail(e.target.checked)}
-                  className="w-4 h-4 text-primary rounded border-gray-300 focus:ring-primary"
-                />
-                <label htmlFor="sendEmail" className="text-sm text-gray-600">
-                  📧 Send email notification to user
+              {/* Message */}
+              <div className="mt-4">
+                <label
+                  htmlFor="outreachMessage"
+                  className="text-xs font-medium text-gray-500"
+                >
+                  Message
                 </label>
+                <textarea
+                  id="outreachMessage"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value.slice(0, 500))}
+                  placeholder={
+                    selectedFictional
+                      ? "Write an engaging first message..."
+                      : "Choose a profile first"
+                  }
+                  className="mt-1 w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition resize-none min-h-[140px] disabled:bg-gray-50 disabled:cursor-not-allowed"
+                  disabled={!selectedFictional}
+                />
+                <div className="flex justify-between items-center gap-3 mt-1.5 text-xs">
+                  <span
+                    className={
+                      messageTooShort
+                        ? "text-red-600"
+                        : message.length >= 20
+                          ? "text-emerald-600"
+                          : "text-gray-400"
+                    }
+                  >
+                    {messageTooShort
+                      ? `Add at least ${20 - message.length} more characters`
+                      : "Minimum 20 characters"}
+                  </span>
+                  <span
+                    className={`tabular-nums ${
+                      message.length >= 480 ? "text-amber-600" : "text-gray-400"
+                    }`}
+                  >
+                    {message.length}/500
+                  </span>
+                </div>
               </div>
 
-              {/* Daily Limit Info */}
-              <div className="mt-3 text-xs text-gray-400">
-                Remaining today:{" "}
-                <span className="font-medium">{remainingDaily}</span> of 100
-                messages
+              {/* Email + remaining */}
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <label
+                  htmlFor="sendEmail"
+                  className="inline-flex items-center gap-2.5 text-sm text-gray-700 cursor-pointer select-none"
+                >
+                  <input
+                    type="checkbox"
+                    id="sendEmail"
+                    checked={sendEmail}
+                    onChange={(e) => setSendEmail(e.target.checked)}
+                    className="w-4 h-4 rounded border-gray-300 accent-[#8b4b6b]"
+                  />
+                  <Icon name="mail" className="w-4 h-4 text-gray-400" />
+                  Send email notification to member
+                </label>
+                <p className="text-xs text-gray-500 flex items-center gap-1.5">
+                  <Icon name="clock" className="w-3.5 h-3.5" />
+                  Remaining today:{" "}
+                  <span className="font-semibold text-gray-900 tabular-nums">
+                    {remainingDaily}
+                  </span>{" "}
+                  of 100 messages
+                </p>
               </div>
 
               {/* Send Button */}
               <button
+                type="button"
                 onClick={handleSendFlirt}
-                disabled={
-                  !selectedUser ||
-                  !selectedFictional ||
-                  (!message.trim() && !selectedPhoto) ||
-                  (message.trim() && message.length < 20) ||
-                  sending
-                }
-                className="mt-4 w-full py-3 bg-blue-500 text-white font-semibold rounded-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                disabled={sendDisabled}
+                className="mt-5 w-full h-12 rounded-xl bg-brand-gradient text-white text-base font-semibold shadow-md hover:shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
               >
                 {sending ? (
                   <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                    <Spinner className="w-4 h-4" />
                     Sending...
                   </>
                 ) : (
                   <>
-                    <span>🚀</span>
-                    Send Flirt Message
+                    <Icon name="send" className="w-5 h-5" />
+                    Send message
                   </>
                 )}
               </button>
 
-              {selectedUser && !selectedFictional && (
-                <p className="mt-2 text-xs text-red-500 text-center">
+              {selectedUser && !selectedFictional && !loadingProfiles && (
+                <p className="mt-2 text-xs text-red-600 text-center">
                   Please select a fictional profile
                 </p>
               )}
-              {selectedFictional &&
-                message.length > 0 &&
-                message.length < 20 && (
-                  <p className="mt-2 text-xs text-red-500 text-center">
-                    Please add at least {20 - message.length} more characters
-                  </p>
-                )}
               {selectedFictional && !message.trim() && !selectedPhoto && (
-                <p className="mt-2 text-xs text-red-500 text-center">
-                  Please write a message or select a photo
+                <p className="mt-2 text-xs text-gray-500 text-center">
+                  Write a message or select a photo to continue
                 </p>
               )}
-            </div>
+            </section>
           </div>
         </div>
 
         {/* Outreach History - Collapsible Section */}
-        <div className="mt-6">
+        <section className={`${CARD} overflow-hidden`}>
           <button
+            type="button"
             onClick={() => setShowHistory(!showHistory)}
-            className="w-full bg-white rounded-2xl shadow-lg p-4 flex items-center justify-between hover:bg-gray-50 transition"
+            aria-expanded={showHistory}
+            className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 hover:bg-gray-50/70 transition"
           >
             <div className="flex items-center gap-3">
-              <span className="text-xl">📋</span>
-              <span className="font-semibold text-gray-700">
-                Outreach History
+              <Icon name="inbox" className="w-5 h-5 text-primary" />
+              <span className="text-base font-semibold text-gray-900">
+                Outreach history
               </span>
-              <span className="text-xs bg-gray-200 text-gray-600 px-2 py-1 rounded-full">
-                {outreachHistory.length} records
+              <span className="text-xs font-medium bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full tabular-nums">
+                {outreachHistory.length}
               </span>
             </div>
-            <svg
-              className={`w-5 h-5 text-gray-400 transition-transform ${showHistory ? "rotate-180" : ""}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
+            <Icon
+              name="chevronDown"
+              className={`w-5 h-5 text-gray-400 transition-transform ${
+                showHistory ? "rotate-180" : ""
+              }`}
+            />
           </button>
 
           {showHistory && (
-            <div className="mt-2 bg-white rounded-2xl shadow-lg p-4">
+            <div className="border-t border-gray-100">
               {loadingHistory ? (
-                <div className="flex justify-center py-6">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+                <div className="flex justify-center py-8 text-primary">
+                  <Spinner className="w-6 h-6" />
                 </div>
               ) : outreachHistory.length === 0 ? (
-                <p className="text-center text-gray-500 py-6 text-sm">
-                  No outreach history yet
-                </p>
+                <div className="py-10 flex flex-col items-center text-center text-gray-500">
+                  <Icon name="inbox" className="w-8 h-8 text-gray-300 mb-2" />
+                  <p className="text-sm">No outreach history yet</p>
+                </div>
               ) : (
-                <div className="max-h-80 overflow-y-auto">
+                <div className="max-h-96 overflow-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="text-left p-3 font-medium text-gray-500">
-                          User
-                        </th>
-                        <th className="text-left p-3 font-medium text-gray-500">
-                          Fictional
-                        </th>
-                        <th className="text-left p-3 font-medium text-gray-500">
-                          Sent
-                        </th>
-                        <th className="text-left p-3 font-medium text-gray-500">
-                          Status
-                        </th>
+                    <thead className="bg-gray-50 sticky top-0">
+                      <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        <th className="px-5 sm:px-6 py-2.5">Member</th>
+                        <th className="px-3 py-2.5">Sent as</th>
+                        <th className="px-3 py-2.5">Sent</th>
+                        <th className="px-5 sm:px-6 py-2.5">Status</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      {outreachHistory.map((item) => (
-                        <tr
-                          key={item.id}
-                          className="border-t border-gray-100 hover:bg-gray-50"
-                        >
-                          <td className="p-3">
-                            <p className="font-medium text-gray-800">
-                              {item.user_profiles?.display_name || "Unknown"}
-                            </p>
-                            <p className="text-xs text-gray-400">
-                              {item.user_profiles?.city || "N/A"}
-                            </p>
-                          </td>
-                          <td className="p-3">
-                            <div className="flex items-center gap-2">
-                              <img
-                                src={
-                                  item.fictional_profiles?.image_url ||
-                                  "/default-avatar.png"
-                                }
-                                alt={item.fictional_profiles?.display_name}
-                                className="w-6 h-6 rounded-full object-cover"
-                                onError={(e) => {
-                                  e.target.src = "/default-avatar.png";
-                                }}
-                              />
-                              <span className="text-sm">
-                                {item.fictional_profiles?.display_name ||
-                                  "Unknown"}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="p-3 text-gray-500 text-xs">
-                            {new Date(item.sent_at).toLocaleDateString()}
-                            <br />
-                            <span className="text-gray-400">
-                              {new Date(item.sent_at).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </span>
-                          </td>
-                          <td className="p-3">
-                            <div className="flex flex-col gap-1">
-                              <span
-                                className={`text-xs px-2 py-0.5 rounded-full inline-block w-fit ${
-                                  item.is_old
-                                    ? "bg-gray-100 text-gray-400"
-                                    : "bg-green-100 text-green-600"
-                                }`}
-                              >
-                                {item.is_old ? "Expired" : "Active"}
-                              </span>
-                              {item.email_sent && (
-                                <span className="text-xs text-blue-500">
-                                  📧 Sent
+                    <tbody className="divide-y divide-gray-100">
+                      {outreachHistory.map((item) => {
+                        const sent = formatSentAt(item.sent_at);
+                        return (
+                          <tr key={item.id} className="hover:bg-gray-50/70">
+                            <td className="px-5 sm:px-6 py-3">
+                              <p className="font-medium text-gray-900">
+                                {item.user_profiles?.display_name || "Unknown"}
+                              </p>
+                              <p className="text-xs text-gray-400">
+                                {item.user_profiles?.city || "Unknown"}
+                              </p>
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="flex items-center gap-2">
+                                <ProfilePhoto
+                                  src={item.fictional_profiles?.image_url}
+                                  name={item.fictional_profiles?.display_name}
+                                  className="w-7 h-7 rounded-full text-xs"
+                                />
+                                <span className="text-gray-700">
+                                  {item.fictional_profiles?.display_name ||
+                                    "Unknown"}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-xs text-gray-500 whitespace-nowrap tabular-nums">
+                              {sent.day}
+                              {sent.time && (
+                                <span className="block text-gray-400">
+                                  {sent.time}
                                 </span>
                               )}
-                              {item.days_ago !== undefined && (
-                                <span className="text-[10px] text-gray-400">
-                                  {item.days_ago === 0
-                                    ? "Today"
-                                    : `${item.days_ago}d ago`}
+                            </td>
+                            <td className="px-5 sm:px-6 py-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                                    item.is_old
+                                      ? "bg-gray-100 text-gray-500"
+                                      : "bg-emerald-50 text-emerald-700"
+                                  }`}
+                                >
+                                  {item.is_old ? "Expired" : "Active"}
                                 </span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                                {item.email_sent && (
+                                  <span className="inline-flex items-center gap-1 text-xs text-primary">
+                                    <Icon name="mail" className="w-3.5 h-3.5" />
+                                    Emailed
+                                  </span>
+                                )}
+                                {item.days_ago !== undefined && (
+                                  <span className="text-[11px] text-gray-400">
+                                    {item.days_ago === 0
+                                      ? "Today"
+                                      : `${item.days_ago}d ago`}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               )}
-              <p className="text-xs text-gray-400 mt-3 text-center">
-                Shows last 50 records • Records auto-clear after 5 days
+              <p className="text-xs text-gray-400 py-3 text-center border-t border-gray-100">
+                Shows the last 50 records. Records clear automatically after 5
+                days.
               </p>
             </div>
           )}
-        </div>
-      </div>
+        </section>
+      </main>
 
-      {/* ✅ Confirmation Modal with Loading State */}
+      {/* Confirmation Modal with Loading State */}
       {showConfirmModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <div className="text-center mb-4">
-              <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-amber-100 flex items-center justify-center">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl animate-slide-up">
+            <div className="flex items-start gap-3 mb-4">
+              <div className="w-11 h-11 rounded-xl bg-primary-50 text-primary flex items-center justify-center shrink-0">
                 {sending ? (
-                  <div className="animate-spin rounded-full h-8 w-8 border-4 border-primary border-t-transparent"></div>
+                  <Spinner className="w-5 h-5" />
                 ) : (
-                  <span className="text-3xl">✋</span>
+                  <Icon name="send" className="w-5 h-5" />
                 )}
               </div>
-              <h3 className="text-xl font-bold text-gray-900">
-                {sending ? "Sending..." : "Confirm Send"}
-              </h3>
-              <p className="text-gray-500 text-sm mt-1">
-                {sending
-                  ? "Please wait, this may take a moment..."
-                  : "Carefully check your message before sending"}
-              </p>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  {sending ? "Sending..." : "Confirm send"}
+                </h3>
+                <p className="text-gray-500 text-sm">
+                  {sending
+                    ? "Please wait, this may take a moment."
+                    : "Check your message carefully before sending."}
+                </p>
+              </div>
             </div>
 
-            <div className="bg-gray-50 rounded-xl p-4 mb-4">
-              <p className="text-xs text-gray-500 mb-1">To:</p>
-              <p className="font-medium text-gray-800">
-                {selectedUser?.display_name}
-              </p>
-              <p className="text-xs text-gray-500 mt-2 mb-1">
-                From (as fictional):
-              </p>
-              <p className="font-medium text-gray-800">
-                {selectedFictional?.display_name}
-              </p>
-              <p className="text-xs text-gray-500 mt-2 mb-1">Message:</p>
-              <p className="text-sm text-gray-700 bg-white p-2 rounded-lg border border-gray-200">
-                {message || "📷 Photo message only"}
-              </p>
+            <div className="rounded-xl bg-gray-50 border border-gray-100 p-4 mb-5 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs text-gray-500">To</p>
+                  <p className="text-sm font-medium text-gray-900 truncate">
+                    {selectedUser?.display_name}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-gray-500">From (as profile)</p>
+                  <p className="text-sm font-medium text-gray-900 truncate">
+                    {selectedFictional?.display_name}
+                  </p>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500 mb-1">Message</p>
+                <p className="text-sm text-gray-700 bg-white p-2.5 rounded-lg border border-gray-200 whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+                  {message || "Photo only, no text"}
+                </p>
+              </div>
               {selectedPhoto && (
-                <>
-                  <p className="text-xs text-gray-500 mt-2 mb-1">Photo:</p>
-                  <div className="flex gap-2">
-                    <img
-                      src={selectedPhoto.image_url}
-                      className="w-12 h-12 rounded-lg object-cover border border-gray-200"
-                      alt=""
-                    />
-                  </div>
-                </>
+                <div>
+                  <p className="text-xs text-gray-500 mb-1">Photo</p>
+                  <img
+                    src={selectedPhoto.image_url}
+                    className="w-14 h-14 rounded-lg object-cover border border-gray-200"
+                    alt=""
+                  />
+                </div>
               )}
               {sendEmail && (
-                <p className="text-xs text-blue-500 mt-2">
-                  📧 Email notification will be sent
+                <p className="text-xs text-primary flex items-center gap-1.5">
+                  <Icon name="mail" className="w-3.5 h-3.5" />
+                  An email notification will be sent
                 </p>
               )}
             </div>
 
             <div className="flex gap-3">
               <button
+                type="button"
                 onClick={() => setShowConfirmModal(false)}
                 disabled={sending}
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 h-11 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={confirmSend}
                 disabled={sending}
-                className="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:opacity-90 transition flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex-1 h-11 rounded-xl bg-brand-gradient text-white text-sm font-semibold hover:shadow-md transition flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {sending ? (
                   <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                    <Spinner className="w-4 h-4" />
                     Sending...
                   </>
                 ) : (
-                  "Confirm Send"
+                  "Confirm send"
                 )}
               </button>
             </div>
