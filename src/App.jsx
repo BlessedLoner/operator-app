@@ -11,6 +11,7 @@ import ChatInterface from "./Pages/ChatInterface";
 import ManualOutreach from "./Pages/ManualOutreach"; // ✅ ADD THIS
 import ProfileStudio from "./Pages/ProfileStudio";
 import { apiFetch, API_BASE } from "./lib/api";
+import { useOperatorHeartbeat } from "./lib/presence";
 
 // Wrapper component to route to correct dashboard based on operator type
 function DashboardRouter() {
@@ -79,6 +80,9 @@ function DashboardRouter() {
 }
 
 export default function App() {
+  // Tell the API this operator is online (every page, every type)
+  useOperatorHeartbeat();
+
   // Generate persistent device ID
   if (!localStorage.getItem("operator_device_id")) {
     localStorage.setItem("operator_device_id", crypto.randomUUID());
