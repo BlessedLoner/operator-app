@@ -7,6 +7,7 @@ import {
   AppHeader,
   FullPageSpinner,
   Icon,
+  QueuePausedBanner,
   Spinner,
 } from "../components/OperatorUI";
 
@@ -146,6 +147,9 @@ export default function ManualOutreach() {
   // Toast notification
   const [toast, setToast] = useState(null);
 
+  // Set when a supervisor has paused new work: { message }
+  const [paused, setPaused] = useState(null);
+
   // Refs
   const searchInputRef = useRef(null);
 
@@ -169,6 +173,29 @@ export default function ManualOutreach() {
     setLoading(false);
     fetchOutreachHistory(operatorObj.id);
   }, [navigate]);
+
+  // Supervisor queue pause: check on load and every 60 s
+  useEffect(() => {
+    if (!operator) return;
+    let cancelled = false;
+    const checkQueueStatus = async () => {
+      try {
+        const res = await apiFetch(`${API_BASE}/operator/queue-status`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (cancelled) return;
+        setPaused(data.paused ? { message: data.message || null } : null);
+      } catch (err) {
+        console.error("Queue status check failed:", err);
+      }
+    };
+    checkQueueStatus();
+    const interval = setInterval(checkQueueStatus, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [operator]);
 
   // Fetch private photos when fictional profile is selected
   useEffect(() => {
@@ -506,6 +533,16 @@ export default function ManualOutreach() {
             setShowConfirmModal(false);
             return;
           }
+          if (res.status === 423) {
+            // Supervisor paused new work
+            const pausedMessage =
+              data.error || "Queue paused by a supervisor";
+            setPaused({ message: data.error || null });
+            showToast(pausedMessage, "error");
+            setSending(false);
+            setShowConfirmModal(false);
+            return;
+          }
           throw new Error(data.error || "Failed to send");
         }
 
@@ -607,7 +644,8 @@ export default function ManualOutreach() {
     !selectedFictional ||
     !message.trim() ||
     messageTooShort ||
-    sending;
+    sending ||
+    !!paused;
 
   const inputClass =
     "w-full h-11 pl-10 pr-10 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition";
@@ -649,6 +687,13 @@ export default function ManualOutreach() {
       )}
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {paused && (
+          <QueuePausedBanner
+            message={paused.message}
+            note="Sending new messages is paused. Liking members still works. This page checks again every minute."
+          />
+        )}
+
         {/* Page intro */}
         <section
           className={`${CARD} p-5 sm:p-6 flex flex-col md:flex-row md:items-center gap-4`}
@@ -1272,6 +1317,11 @@ export default function ManualOutreach() {
                 )}
               </button>
 
+              {paused && (
+                <p className="mt-2 text-xs text-amber-800 text-center">
+                  Sending is paused by a supervisor
+                </p>
+              )}
               {selectedUser && !selectedFictional && !loadingProfiles && (
                 <p className="mt-2 text-xs text-red-600 text-center">
                   Please select a fictional profile

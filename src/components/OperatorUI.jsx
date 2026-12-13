@@ -189,3 +189,31 @@ export function AppHeader({ operator, onLogout, actions, children }) {
     </header>
   );
 }
+
+// Calm notice shown when a supervisor has paused new work for this operator.
+// `message` is the supervisor's text from the API; `note` is an optional
+// extra line (e.g. "Checking again automatically").
+export function QueuePausedBanner({ message, note, className = "" }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left flex items-start gap-3 ${className}`}
+    >
+      <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+        <Icon name="pause" className="w-4 h-4" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-[#5a2d45]">
+          Queue paused by a supervisor
+        </p>
+        {message && (
+          <p className="text-sm text-amber-900/80 mt-0.5 break-words">
+            {message}
+          </p>
+        )}
+        {note && <p className="text-xs text-amber-800/70 mt-1">{note}</p>}
+      </div>
+    </div>
+  );
+}

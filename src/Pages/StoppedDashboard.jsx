@@ -6,6 +6,7 @@ import {
   AppHeader,
   FullPageSpinner,
   Icon,
+  QueuePausedBanner,
   Spinner,
 } from "../components/OperatorUI";
 
@@ -19,6 +20,8 @@ export default function StoppedDashboard() {
   const [waitingTime, setWaitingTime] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Set when a supervisor has paused new work: { message }
+  const [paused, setPaused] = useState(null);
   const intervalRef = useRef(null);
   const navigate = useNavigate();
 
@@ -78,11 +81,13 @@ export default function StoppedDashboard() {
         setAssignedConversation(data);
         setQueueId(data.queueId);
         setError(null);
+        setPaused(null);
         if (intervalRef.current) clearInterval(intervalRef.current);
       } else {
         console.log("⏳ No conversation available, waiting...");
         setWaiting(true);
         setError(null);
+        setPaused(data.paused ? { message: data.message || null } : null);
       }
     } catch (err) {
       console.error("❌ Error checking for conversation:", err);
@@ -198,9 +203,17 @@ export default function StoppedDashboard() {
             <p className="mt-6 text-[11px] uppercase tracking-[0.2em] text-primary font-semibold">
               Stopped conversations
             </p>
-            <h1 className="text-xl font-semibold text-gray-900 mt-1">
-              Waiting for stopped conversations...
-            </h1>
+            {paused ? (
+              <QueuePausedBanner
+                className="mt-4"
+                message={paused.message}
+                note="Stay on this page. Work resumes automatically when the queue is unpaused."
+              />
+            ) : (
+              <h1 className="text-xl font-semibold text-gray-900 mt-1">
+                Waiting for stopped conversations...
+              </h1>
+            )}
             <div className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gray-50 border border-gray-100 px-4 py-2">
               <Icon name="clock" className="w-4 h-4 text-gray-400" />
               <span className="text-sm text-gray-500">Time waiting</span>
@@ -209,10 +222,12 @@ export default function StoppedDashboard() {
                 {(waitingTime % 60).toString().padStart(2, "0")}
               </span>
             </div>
-            <p className="text-xs text-gray-400 mt-4">
-              Make sure there are inactive conversations in the stopped_queue
-              table
-            </p>
+            {!paused && (
+              <p className="text-xs text-gray-400 mt-4">
+                Make sure there are inactive conversations in the stopped_queue
+                table
+              </p>
+            )}
           </div>
         </main>
       </div>

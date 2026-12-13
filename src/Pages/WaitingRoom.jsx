@@ -3,12 +3,18 @@ import { useEffect, useState, useRef } from "react";
 import { apiFetch } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
-import { AppHeader, Icon } from "../components/OperatorUI";
+import {
+  AppHeader,
+  Icon,
+  QueuePausedBanner,
+} from "../components/OperatorUI";
 
 export default function WaitingRoom() {
   const [waitingTime, setWaitingTime] = useState(0);
   const [lastChecked, setLastChecked] = useState("Waiting...");
   const [isConnecting, setIsConnecting] = useState(false);
+  // Set when a supervisor has paused new work: { message }
+  const [paused, setPaused] = useState(null);
   const navigate = useNavigate();
 
   // ✅ Auto-logout after 30 minutes of inactivity
@@ -93,6 +99,12 @@ export default function WaitingRoom() {
 
       const data = await res.json();
 
+      // Stopped operators: supervisor paused new work. Keep polling.
+      if (data.paused && !data.hasConversation && !data.hasMessage) {
+        setPaused({ message: data.message || null });
+        return;
+      }
+
       if (data.hasConversation || data.hasMessage) {
         console.log("✅ Item found! Navigating to chat...");
         if (intervalRef.current) clearInterval(intervalRef.current);
@@ -147,6 +159,12 @@ export default function WaitingRoom() {
 
       const assignData = await assignRes.json();
 
+      if (assignData.paused) {
+        setPaused({ message: assignData.message || null });
+        return;
+      }
+      setPaused(null);
+
       if (assignData.assigned || assignData.hasConversation) {
         console.log("✅ New item assigned! Navigating to chat...");
         if (intervalRef.current) clearInterval(intervalRef.current);
@@ -199,7 +217,11 @@ export default function WaitingRoom() {
             <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
             <span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-400" />
           </span>
-          {isStopped ? "Looking for stopped chats" : "In queue"}
+          {paused
+            ? "Queue paused"
+            : isStopped
+              ? "Looking for stopped chats"
+              : "In queue"}
         </span>
       </AppHeader>
 
@@ -219,13 +241,23 @@ export default function WaitingRoom() {
           <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-semibold">
             {isStopped ? "Stopped conversations" : "Waiting room"}
           </p>
-          <h1 className="text-2xl font-semibold text-gray-900 mt-1">
-            Waiting for a new message
-          </h1>
-          <p className="text-gray-500 text-sm mt-2">
-            Stay on this page. The chat opens automatically as soon as a
-            message is assigned to you.
-          </p>
+          {paused ? (
+            <QueuePausedBanner
+              className="mt-4"
+              message={paused.message}
+              note="Stay on this page. Work resumes automatically when the queue is unpaused."
+            />
+          ) : (
+            <>
+              <h1 className="text-2xl font-semibold text-gray-900 mt-1">
+                Waiting for a new message
+              </h1>
+              <p className="text-gray-500 text-sm mt-2">
+                Stay on this page. The chat opens automatically as soon as a
+                message is assigned to you.
+              </p>
+            </>
+          )}
 
           <div className="mt-6 grid grid-cols-2 gap-3 text-left">
             <div className="rounded-xl bg-gray-50 border border-gray-100 p-4">

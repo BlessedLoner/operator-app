@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from "react";
 import { apiFetch, API_BASE, signOutOperator } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import { useInactivityLogout } from "../hooks/useInactivityLogout";
+import { QueuePausedBanner } from "../components/OperatorUI";
 
 export default function PokerDashboard() {
   const [operator, setOperator] = useState(null);
@@ -19,6 +20,8 @@ export default function PokerDashboard() {
   const [waitingTime, setWaitingTime] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Set when a supervisor has paused new work: { message }
+  const [paused, setPaused] = useState(null);
   const [stats, setStats] = useState({
     flirtsToday: 0,
     currentMonth: 0,
@@ -230,6 +233,7 @@ export default function PokerDashboard() {
         setExpiresAt(data.expiresAt || null);
         setTimeoutNotice(null);
         setError(null);
+        setPaused(null);
 
         if (data.suggestedFictional?.id) {
           fetchPrivatePhotos(data.suggestedFictional.id);
@@ -240,6 +244,7 @@ export default function PokerDashboard() {
         console.log("⏳ No user available, waiting...");
         setWaiting(true);
         setError(null);
+        setPaused(data.paused ? { message: data.message || null } : null);
       }
     } catch (err) {
       console.error("❌ Error checking for user:", err);
@@ -444,10 +449,20 @@ export default function PokerDashboard() {
               ⏱ {timeoutNotice}
             </div>
           )}
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-pink-500 mx-auto mb-4"></div>
-          <h2 className="text-xl font-semibold text-gray-800">
-            Waiting for new users...
-          </h2>
+          {paused ? (
+            <QueuePausedBanner
+              className="mb-4 max-w-md mx-auto"
+              message={paused.message}
+              note="Keep this tab open. Work resumes automatically when the queue is unpaused."
+            />
+          ) : (
+            <>
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-pink-500 mx-auto mb-4"></div>
+              <h2 className="text-xl font-semibold text-gray-800">
+                Waiting for new users...
+              </h2>
+            </>
+          )}
           <p className="text-gray-600 mt-2">
             Time waiting: {Math.floor(waitingTime / 60)}:
             {(waitingTime % 60).toString().padStart(2, "0")}
