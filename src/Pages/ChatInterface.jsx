@@ -543,10 +543,21 @@ export default function ChatInterface() {
 
     if (isSending) return;
 
+    // Stopped conversations need a written message with any photo
+    if (isStopped && reply.length < 20) {
+      alert("Please write a message (at least 20 characters) to send with the photo.");
+      return;
+    }
+
     setIsSending(true);
     try {
-      // First, send text message if any
-      if (reply.length >= 20) {
+      // The reply (text, or the first photo on its own) closes this
+      // operator's hold on the message; extra photos follow it.
+      const hasText = reply.length >= 20;
+      const photoOnly = !hasText && !isStopped && selectedPhotos.length > 0;
+      let firstPhotoSent = false;
+
+      if (hasText || photoOnly) {
         console.log("SEND REPLY PAYLOAD", {
           queue_id: chatData.queueId,
           conversation_id: chatData.conversationId,
@@ -568,7 +579,7 @@ export default function ChatInterface() {
             queue_id: chatData.queueId,
             conversation_id: chatData.conversationId,
             fictional_profile_id: chatData.fictionalProfile.id,
-            content: reply,
+            content: hasText ? reply : null,
             operator_id: operator.id,
             image_url:
               selectedPhotos.length > 0 ? selectedPhotos[0].image_url : null, // ✅ Send image URL
@@ -593,24 +604,26 @@ export default function ChatInterface() {
             return;
           }
 
-          // Duplicate device protection
+          // Hold ran out, or this message is open in another tab/device
           if (textRes.status === 409) {
             alert(
-              "This conversation is already being handled on another device/tab for this operator account.",
+              errorData.error ||
+                "This conversation is already being handled on another device/tab for this operator account.",
             );
 
             // Immediately leave chat
-            navigate("/dashboard");
+            navigate("/waiting-room");
 
             return;
           }
 
           throw new Error(errorData.error || "Failed to send message");
         }
+        firstPhotoSent = selectedPhotos.length > 0;
       }
 
-      // Then, send each selected photo
-      for (const photo of selectedPhotos) {
+      // Then, send the remaining selected photos
+      for (const photo of selectedPhotos.slice(firstPhotoSent ? 1 : 0)) {
         const photoRes = await apiFetch(
           "https://operator-api-production-de23.up.railway.app/operator/send-photo",
           {
