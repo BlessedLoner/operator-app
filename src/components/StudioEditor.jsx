@@ -709,19 +709,29 @@ export default function StudioEditor({ draft, readOnly, onCancel, onSaved, onDir
   const isRejected = draft?.status === "rejected";
   const lookingAgeError = showError("looking_age");
 
+  const isWaiting = readOnly && draft?.status === "pending";
+
   return (
     <form onSubmit={handleSubmit} noValidate className="min-w-0">
       {/* Editor heading */}
       <div className={`${CARD} p-5 sm:p-6 mb-6 flex flex-col sm:flex-row sm:items-center gap-4`}>
         <div className="flex-1 min-w-0">
           <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-semibold">
-            {readOnly ? "Approved profile" : draftId ? "Edit profile" : "New profile"}
+            {isWaiting
+              ? "Waiting for review"
+              : readOnly
+                ? "Approved profile"
+                : draftId
+                  ? "Edit profile"
+                  : "New profile"}
           </p>
           <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 truncate">
             {readOnly || draftId ? draft.display_name || form.display_name : "Create a profile"}
           </h1>
           <p className="text-sm text-gray-500">
-            {readOnly
+            {isWaiting
+              ? "A supervisor is checking this profile, so it can't be changed right now. You can edit it again if it is sent back."
+              : readOnly
               ? "This profile is live. Approved profiles cannot be changed here."
               : draftId
                 ? `Revision ${draft.revision || 1}. Saving sends it back for review.`

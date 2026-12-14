@@ -151,8 +151,8 @@ function DraftCard({ draft, onOpen }) {
             onClick={() => onOpen(draft)}
             className="h-9 px-4 rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 transition flex items-center gap-2"
           >
-            <Icon name="note" />
-            Edit
+            <Icon name="eye" />
+            View
           </button>
         ) : (
           <button
@@ -232,6 +232,28 @@ export default function ProfileStudio({ verifiedCreator = false }) {
     });
     return () => {
       cancelled = true;
+    };
+  }, [allowed, loadDrafts, applyDrafts]);
+
+  // Keep the list up to date without reloading: check every 20 seconds
+  // while the page is in front, and straight away when it comes back.
+  useEffect(() => {
+    if (!allowed) return;
+    let cancelled = false;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      loadDrafts().then((result) => {
+        if (!cancelled && result.list) applyDrafts(result);
+      });
+    };
+    const timer = setInterval(refresh, 20000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
     };
   }, [allowed, loadDrafts, applyDrafts]);
 
@@ -316,6 +338,12 @@ export default function ProfileStudio({ verifiedCreator = false }) {
     if (counts[d.status] !== undefined) counts[d.status] += 1;
   }
   const listed = (drafts || []).filter((d) => d.status === tab);
+  // A profile opened while waiting for review switches to its newest state
+  // if it is reviewed meanwhile (the note and edit form after a send-back).
+  const shown =
+    editing?.status === "pending"
+      ? (drafts || []).find((d) => d.id === editing.id) || editing
+      : editing;
 
   return (
     <div className="min-h-screen bg-[#f7f3f5] overflow-x-hidden">
@@ -400,11 +428,11 @@ export default function ProfileStudio({ verifiedCreator = false }) {
           })}
         </nav>
 
-        {editing ? (
+        {shown ? (
           <StudioEditor
-            key={editing.id}
-            draft={editing}
-            readOnly={editing.status === "approved"}
+            key={`${shown.id}-${shown.status}`}
+            draft={shown}
+            readOnly={shown.status !== "rejected"}
             onCancel={closeEditor}
             onSaved={handleSaved}
             onDirtyChange={(dirty) => {
