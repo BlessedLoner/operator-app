@@ -175,6 +175,7 @@ export default function ChatInterface() {
   const [showPhotoTray, setShowPhotoTray] = useState(false);
   const [remainingTime, setRemainingTime] = useState(300);
   const [isSending, setIsSending] = useState(false);
+  const sentRef = useRef(false); // this chat's reply went out; no second send
   const [userLocalTime, setUserLocalTime] = useState("");
   const [messages, setMessages] = useState([]);
   const [loadingMessages, setLoadingMessages] = useState(true);
@@ -253,6 +254,27 @@ export default function ChatInterface() {
     }
   };
 
+  // When the chat opens (including via the browser's Back or Forward
+  // buttons), make sure it is still this operator's to answer. A chat that
+  // was already answered, timed out or went to someone else is closed.
+  useEffect(() => {
+    if (!chatData?.queueId) return;
+    let cancelled = false;
+    apiFetch(
+      `https://operator-api-production-de23.up.railway.app/operator/hold-status?queue_id=${encodeURIComponent(chatData.queueId)}`,
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (cancelled || !body || body.live) return;
+        sentRef.current = true;
+        navigate("/waiting-room", { replace: true });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [chatData, navigate]);
+
   useEffect(() => {
     if (!chatData) {
       navigate("/dashboard");
@@ -296,7 +318,7 @@ export default function ChatInterface() {
 
         alert("Message timeout. Returning to dashboard...");
 
-        navigate("/dashboard");
+        navigate("/dashboard", { replace: true });
       }
     };
 
@@ -541,7 +563,7 @@ export default function ChatInterface() {
       return;
     }
 
-    if (isSending) return;
+    if (isSending || sentRef.current) return;
 
     // Stopped conversations need a written message with any photo
     if (isStopped && reply.length < 20) {
@@ -612,7 +634,7 @@ export default function ChatInterface() {
             );
 
             // Immediately leave chat
-            navigate("/waiting-room");
+            navigate("/waiting-room", { replace: true });
 
             return;
           }
@@ -652,10 +674,12 @@ export default function ChatInterface() {
       setSelectedPhotos([]);
       scrollToBottom();
 
-      // Small delay before navigating back
+      // Done: lock this screen and leave. Replacing the history entry
+      // means the browser's Back button can't bring this chat back.
+      sentRef.current = true;
       setTimeout(() => {
-        navigate("/waiting-room");
-      }, 1500);
+        navigate("/waiting-room", { replace: true });
+      }, 800);
     } catch (err) {
       console.error("Send error:", err);
       alert(err.message || "Failed to send message");
@@ -807,10 +831,10 @@ export default function ChatInterface() {
             }),
           },
         );
-        navigate("/dashboard");
+        navigate("/dashboard", { replace: true });
       } catch (err) {
         console.error("Stop chatting error:", err);
-        navigate("/dashboard");
+        navigate("/dashboard", { replace: true });
       }
     }
   };
@@ -998,7 +1022,7 @@ export default function ChatInterface() {
     user?.bio?.length > 100 || user?.bio?.split(/\s+/).length > 20;
 
   const canSend =
-    (reply.length >= 20 || selectedPhotos.length > 0) && !isSending;
+    (reply.length >= 20 || selectedPhotos.length > 0) && !isSending && !sentRef.current;
 
   let counterText;
   let counterClass;
